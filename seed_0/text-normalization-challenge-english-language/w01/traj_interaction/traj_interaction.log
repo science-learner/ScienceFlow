@@ -1,0 +1,736 @@
+2026-11-09 23:21:06 | INFO     | [draft|?] [user] You are solving one ML task in a continuous REPL workspace.
+Use only relative workspace paths such as `dataset/`, source files, artifacts, an entry script, and `submission.csv`.
+Inspect the data, build or improve the workspace pipeline, and run validation; `solution.py` is acceptable but not required.
+Choose experiment scale from observed or reasonably estimated cost. A simple full run is appropriate when it or its first comparable held-out/CV metric should finish within about 15 minutes. For an unvalidated route expected to take longer, first run a bounded pilot that preserves the same metric and pipeline structure while reducing samples, epochs, folds, resolution, estimators, or model size. Scale to full data only after that route produces a comparable metric; reuse the pilot code and caches to avoid train/test drift. Make unavoidable long full-scale work resumable and identify its next measurable metric or reusable artifact before starting.
+When useful, declare `execution_scale` as `pilot`, `direct_full`, or `full_after_pilot` without changing resource classification, for example: `SCIENCEFLOW_RESOURCE_VALUE_HINT='{"execution_scale":"pilot","route_id":"stable_route_name"}' python train.py`. Keep the same `route_id` when promoting a pilot to full scale.
+During EDA, inventory all available input modalities/files. For each high-signal modality, either use it in a baseline branch or explicitly record why it is deferred.
+Use a compact single-file solution for simple or short-run tasks. Consider reusable `train.py` / `predict.py` / `util.py` entrypoints only when training is expensive, validation/prediction should be repeated, or shared feature code prevents drift.
+Keep training, feature transforms, prediction, and submission writing aligned through shared functions or shared modules so train/test feature logic does not drift.
+If the current direction is exhausted or you would stop, reply with concise plain text and no tool call.
+A valid full run should create root-level `submission.csv` and print `Final Validation Score: <float>` so the controller can record progress.
+The reported validation score must be computed on validation rows that were not used for training, tuning, or ensemble-weight optimization; if you retrain on train+validation for final submission, print the held-out score from before that retrain. The reported held-out/CV score must come from the same validation split or folds used for final model selection; do not use an older or more optimistic split as a comparable final metric.
+For small labeled datasets or tiny validation sets, treat one split as high-variance route evidence; use repeated/group CV, fold stability, or conservative OOF checks before trusting small holdout gains or repeatedly tuning weights, thresholds, or calibration on the same split.
+Do not use host absolute paths; use workspace-relative scratch paths like `tmp/...`.
+Use allocated compute deliberately. When ResourceContext or local probes show available GPU/CPU resources, treat sustained idle assigned compute as an execution issue to address with device placement, batching, parallelism, caching, data loading, model capacity, search breadth, ensembling, or inference throughput. If a route should remain resource-light, record the reason briefly.
+Worker identity: W01. Use this ID when labeling worker-local notes, artifacts, and stage references.
+Wall-clock budget: about 42300 seconds.
+
+Parallel worker snapshot:
+- There are 2 workers exploring this task independently; use peer progress as high-level search context.
+- W00: no metric-backed stage recorded yet.
+- W01 (this worker): no metric-backed stage recorded yet.
+
+
+ResourceContext snapshot:
+allocated_compute:
+  - worker_id: W01
+  - worker_cpu_list: 0-7
+  - worker_cpu_count: 8
+  - task_cpu_list: 0-15
+  - visible_gpu_list: 0
+...[truncated: 136 more lines, 8248 chars omitted; total 166 lines, 12088 chars]
+2026-11-09 23:21:06 | INFO     | [draft|?] ====== Agent Iteration 1/500 =======
+I'll start by inspecting the workspace and dataset.
+→ bash
+{"command": "pwd; ls -la; echo ---; ls -la dataset | head -50", "thought": "Inspect workspace and dataset layout."}
+→ bash
+{"command": "python3 -c \"import sys; print(sys.version)\"; pip list 2>/dev/null | head -60; nproc", "thought": "Check python environment and packages."}
+2026-11-09 23:21:10 | INFO     | [draft|?] [tool-calls-count] round=0 n=2 first=bash
+2026-11-09 23:21:10 | INFO     | [draft|?] [tool-calls] multi-tool response has 2 calls; executing sequentially in one LLM round
+2026-11-09 23:21:10 | INFO     | [draft|?] [assistant-thinking] I'll start by inspecting the workspace and dataset.
+2026-11-09 23:21:10 | INFO     | [draft|?] [thought] Inspect workspace and dataset layout.
+2026-11-09 23:21:10 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "other", "command": "[bash command omitted - 48 chars]"}
+2026-11-09 23:21:10 | INFO     | [draft|?] [tool-call-body] bash.command (48 chars)
+---- begin ----
+pwd; ls -la; echo ---; ls -la dataset | head -50
+---- end ----
+2026-11-09 23:21:10 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 0.1s]
+<abs-path><host-path:work>space
+total 44
+drwx------ 8 root root 4096 Nov  9 23:21 .
+drwx------ 5 root root 4096 Nov  9 23:21 ..
+drwx------ 3 root root 4096 Nov  9 23:21 <hidden-control-path>
+drwx------ 8 root root 4096 Nov  9 23:21 <hidden-control-path>
+-rw------- 1 root root  650 Nov  9 23:21 .gitignore
+drwx------ 4 root root 4096 Nov  9 23:21 <hidden-control-path>
+drwx------ 3 root root 4096 Nov  9 23:21 .scienceflow_runs
+drwx------ 2 root root 4096 Nov  9 23:21 dataset
+-rw------- 1 root root 6400 Nov  9 23:21 description.md
+drwx------ 2 root root 4096 Nov  9 23:21 tmp
+---
+total 24
+drwx------ 2 root root 4096 Nov  9 23:21 .
+drwx------ 8 root root 4096 Nov  9 23:21 ..
+lrwxrwxrwx 1 root root   97 Nov  9 23:21 description.md -> <extra-root-1>/description.md
+lrwxrwxrwx 1 root root  113 Nov  9 23:21 en_sample_submission_2.csv.zip -> <extra-root-1>/en_sample_submission_2.csv.zip
+lrwxrwxrwx 1 root root  100 Nov  9 23:21 en_test_2.csv.zip -> <extra-root-1>/en_test_2.csv.zip
+lrwxrwxrwx 1 root root   99 Nov  9 23:21 en_train.csv.zip -> <extra-root-1>/en_train.csv.zip
+2026-11-09 23:21:11 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 23:21:11 | INFO     | [draft|?] [thought] Check python environment and packages.
+2026-11-09 23:21:11 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "python", "command": "[bash command omitted - 83 chars]"}
+2026-11-09 23:21:11 | INFO     | [draft|?] [tool-call-body] bash.command (83 chars)
+---- begin ----
+python3 -c "import sys; print(sys.version)"; pip list 2>/dev/null | head -60; nproc
+---- end ----
+2026-11-09 23:21:11 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 0.6s]
+3.12.4 | packaged by Anaconda, Inc. | (main, Jun 18 2024, 15:12:24) [GCC 11.2.0]
+Package                                  Version      Editable project location
+---------------------------------------- ------------ -----------------------------------------
+absl-py                                  2.4.0
+aiofiles                                 25.1.0
+aiohappyeyeballs                         2.6.1
+aiohttp                                  3.13.3
+aiosignal                                1.4.0
+annotated-doc                            0.0.4
+annotated-types                          0.7.0
+anthropic                                0.86.0
+antlr4-python3-runtime                   4.9.3
+anyio                                    4.13.0
+appdirs                                  1.4.4
+asttokens                                3.0.1
+astunparse                               1.6.3
+attrs                                    26.1.0
+audioread                                3.1.0
+authlib                                  1.6.9
+backoff                                  2.2.1
+backports-zstd                           1.3.0
+bcrypt                                   5.0.0
+beartype                                 0.22.9
+beautifulsoup4                           4.14.3
+bleach                                   6.3.0
+brotli                                   1.2.0
+browser-use                              0.3.2
+bubus                                    1.6.0
+build                                    1.4.1
+catboost                                 1.2.10
+certifi                                  2026.2.25
+cffi                                     2.0.0
+charset-normalizer                       3.4.6
+chromadb                                 1.5.5
+click                                    8.3.1
+contourpy                                1.3.3
+coverage                                 7.13.5
+cramjam                                  2.11.0
+cryptography                             46.0.5
+cuda-bindings                            12.9.6
+cuda-pathfinder                          1.5.0
+cuda-toolkit                             12.8.1
+cycler                                   0.12.1
+dataclasses-json                         0.6.7
+decorator                                5.2.1
+deepcraft-agent                          0.1.0        <abs-path>/agent
+deepcraft-core                           0.2.0        <abs-path>/core
+deepcraft-tool-ext                       0.1.0        <abs-path>/tool_ext
+defusedxml                               0.7.1
+dicomsdl                                 0.109.4
+diskcache                                5.6.3
+distro                                   1.9.0
+dnspython                                2.8.0
+docker                                   7.1.0
+docstring-parser                         0.17.0
+durationpy                               0.10
+easydict                                 1.13
+einops                                   0.8.2
+ensemble-boxes                           1.0.9
+et-xmlfile                               2.0.0
+eval-type-backport                       0.3.1
+8
+2026-11-09 23:21:12 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 23:21:16 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 23:21:16 | INFO     | [draft|?] ====== Agent Iteration 2/500 =======
+
+→ bash
+{"command": "ls -lL dataset/; df -h . | tail -1; free -g | head -2"}
+→ bash
+{"command": "env | grep -i -E 'seed|scienceflow' | head -20"}
+2026-11-09 23:21:22 | INFO     | [draft|?] [tool-calls-count] round=1 n=2 first=bash
+2026-11-09 23:21:22 | INFO     | [draft|?] [tool-calls] multi-bash parallel bundle (2 calls)
+2026-11-09 23:21:22 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "inspect", "command": "[bash command omitted - 53 chars]"}
+2026-11-09 23:21:22 | INFO     | [draft|?] [tool-call-body] bash.command (53 chars)
+---- begin ----
+ls -lL dataset/; df -h . | tail -1; free -g | head -2
+---- end ----
+2026-11-09 23:21:22 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "other", "command": "[bash command omitted - 46 chars]"}
+2026-11-09 23:21:22 | INFO     | [draft|?] [tool-call-body] bash.command (46 chars)
+---- begin ----
+env | grep -i -E 'seed|scienceflow' | head -20
+---- end ----
+2026-11-09 23:21:22 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 0.1s]
+total 317136
+-rw-r--r-- 1 root root      4511 Aug 30 20:12 description.md
+-rw-r--r-- 1 root root  17447279 Aug 30 20:12 en_sample_submission_2.csv.zip
+-rw-r--r-- 1 root root  15460344 Aug 30 20:12 en_test_2.csv.zip
+-rw-r--r-- 1 root root 291826057 Aug 30 20:12 en_train.csv.zip
+overlay         1.8T  1.5T  186G  89% /
+               total        used        free      shared  buff/cache   available
+Mem:             251          30          26           3         194         215
+2026-11-09 23:21:22 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 0.1s]
+SCIENCEFLOW_CANDIDATE_ARTIFACT=submission.csv
+PYTHONHASHSEED=1
+SCIENCEFLOW_EVALUATOR_BACKEND=task_package
+SCIENCEFLOW_LLM_STICKY_PRIMARY_INDEX=0
+SCIENCEFLOW_PARALLEL_MANIFEST_CFG_JSON={"workspace": {"input_data_dir": "<abs-path>/public", "exp_id": "text-normalization-challenge-english-language"}, "tool": {"scienceflow_interaction_log_level": "verbose", "scienceflow_interaction_log_full": true, "scienceflow_interaction_log_color": false, "scienceflow_interaction_log_llm_stream": true}}
+SCIENCEFLOW_RUN_STATE_PATH=./.scienceflow_runs/W01_bash_00004/run_state.json
+SCIENCEFLOW_TASK_CPU_LIST=16-23,40-47
+SCIENCEFLOW_RANDOM_SEED=1
+SCIENCEFLOW_LLM_STICKY_ID=text-normalization-challenge-english-language-s0
+SCIENCEFLOW_TASK_GPU_POOL_PHYSICAL=3
+SCIENCEFLOW_INTERACTION_LOG_LLM_STREAM=1
+PWD=<abs-path><host-path:work>space
+SCIENCEFLOW_INTERACTION_LOG_FULL=1
+SCIENCEFLOW_RUN_ARTIFACT_DIR=./.scienceflow_runs/W01_bash_00004/artifacts
+SCIENCEFLOW_DOTENV_OVERRIDE=0
+SEED=1
+SCIENCEFLOW_WORKER_CPU_LIST=20-23,44-47
+SCIENCEFLOW_INTERACTION_LOG_LEVEL=verbose
+SCIENCEFLOW_RESOLVED_CUDA_DEVICES=3
+SCIENCEFLOW_RUN_ID=W01:bash:00004
+2026-11-09 23:21:22 | INFO     | [draft|?] ====== Agent Iteration 3/500 =======
+
+→ bash
+{"command": "mkdir -p tmp/data && cd tmp/data && unzip -o -q ../../dataset/en_train.csv.zip && unzip -o -q ../../dataset/en_test_2.csv.zip && unzip -o -q ../../dataset/en_sample_submission_2.csv.zip && ls -l"}
+2026-11-09 23:21:26 | INFO     | [draft|?] [tool-calls-count] round=2 n=1 first=bash
+2026-11-09 23:21:26 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "evaluate", "command": "[bash command omitted - 194 chars]"}
+2026-11-09 23:21:26 | INFO     | [draft|?] [tool-call-body] bash.command (194 chars)
+---- begin ----
+mkdir -p tmp/data && cd tmp/data && unzip -o -q ../../dataset/en_train.csv.zip && unzip -o -q ../../dataset/en_test_2.csv.zip && unzip -o -q ../../dataset/en_sample_submission_2.csv.zip && ls -l
+---- end ----
+2026-11-09 23:21:26 | INFO     | [draft|?] [tool-result] bash exit=err Error: Blocked: bash is workspace-scoped in this REPL. Found path outside the logical workspace boundary: `../../dataset/en_train.csv.zip`, `../../dataset/en_test_2.csv.zip`, `../../dataset/en_sample_submission_2.csv.zip`. cwd is already the task workspace; use relative paths such as `dataset/`, `solution.py`, `submission.csv`, or `tmp/...`. Do not use host absolute paths, `/`, or `..` parent-directory escapes.
+2026-11-09 23:21:26 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 23:21:26 | INFO     | [draft|?] ====== Agent Iteration 4/500 =======
+
+→ bash
+{"command": "mkdir -p tmp/data && unzip -o -q dataset/en_train.csv.zip -d tmp/data && unzip -o -q dataset/en_test_2.csv.zip -d tmp/data && unzip -o -q dataset/en_sample_submission_2.csv.zip -d tmp/data && ls -l tmp/data"}
+2026-11-09 23:21:31 | INFO     | [draft|?] [tool-calls-count] round=3 n=1 first=bash
+2026-11-09 23:21:31 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "evaluate", "command": "[bash command omitted - 206 chars]"}
+2026-11-09 23:21:31 | INFO     | [draft|?] [tool-call-body] bash.command (206 chars)
+---- begin ----
+mkdir -p tmp/data && unzip -o -q dataset/en_train.csv.zip -d tmp/data && unzip -o -q dataset/en_test_2.csv.zip -d tmp/data && unzip -o -q dataset/en_sample_submission_2.csv.zip -d tmp/data && ls -l tmp/data
+---- end ----
+2026-11-09 23:21:36 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 2.3s]
+total 317128
+-rw-r--r-- 1 root root  17447129 Aug 30 12:12 en_sample_submission_2.csv
+-rw-r--r-- 1 root root  15460220 Aug 30 12:12 en_test_2.csv
+-rw-r--r-- 1 root root 291825935 Aug 30 12:12 en_train.csv
+2026-11-09 23:21:36 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 23:21:36 | INFO     | [draft|?] ====== Agent Iteration 5/500 =======
+
+→ bash
+{"command": "head -5 tmp/data/en_train.csv; echo ---; head -5 tmp/data/en_test_2.csv; echo ---; head -3 tmp/data/en_sample_submission_2.csv; echo ---; wc -l tmp/data/en_train.csv tmp/data/en_test_2.csv tmp/data/en_sample_submission_2.csv"}
+2026-11-09 23:21:44 | INFO     | [draft|?] [tool-calls-count] round=4 n=1 first=bash
+2026-11-09 23:21:44 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "evaluate", "command": "[bash command omitted - 224 chars]"}
+2026-11-09 23:21:44 | INFO     | [draft|?] [tool-call-body] bash.command (224 chars)
+---- begin ----
+head -5 tmp/data/en_train.csv; echo ---; head -5 tmp/data/en_test_2.csv; echo ---; head -3 tmp/data/en_sample_submission_2.csv; echo ---; wc -l tmp/data/en_train.csv tmp/data/en_test_2.csv tmp/data/en_sample_submission_2.csv
+---- end ----
+2026-11-09 23:21:44 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 0.3s]
+"sentence_id","token_id","class","before","after"
+0,0,"PLAIN","Brillantaisia","Brillantaisia"
+0,1,"PLAIN","is","is"
+0,2,"PLAIN","a","a"
+0,3,"PLAIN","genus","genus"
+---
+"sentence_id","token_id","before"
+0,0,"Rocky"
+0,1,"Mountain"
+0,2,"News"
+0,3,"."
+---
+"id","after"
+"0_0","Rocky"
+"0_1","Mountain"
+---
+  8924977 tmp/data/en_train.csv
+   993466 tmp/data/en_test_2.csv
+   993466 tmp/data/en_sample_submission_2.csv
+ 10911909 total
+2026-11-09 23:21:44 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 23:21:44 | INFO     | [draft|?] ====== Agent Iteration 6/500 =======
+
+→ bash
+{"command": "python3 -c \"\nimport importlib\nfor m in ['pandas','numpy','sklearn','lightgbm','xgboost','num2words','inflect','regex','scipy','torch']:\n    try:\n        mod=importlib.import_module(m); print(m, getattr(mod,'__version__','?'))\n    except Exception as e: print(m,'MISSING')\n\""}
+→ bash
+{"command": "python3 - <<'EOF'\nimport pandas as pd\ndf = pd.read_csv('tmp/data/en_train.csv', dtype={'before':str,'after':str,'class':str}, keep_default_na=False)\nprint(df.shape)\nprint(df['class'].value_counts())\nprint('self frac', (df.before==df.after).mean())\nEOF"}
+2026-11-09 23:21:53 | INFO     | [draft|?] [tool-calls-count] round=5 n=2 first=bash
+2026-11-09 23:21:53 | INFO     | [draft|?] [tool-calls] multi-tool response has 2 calls; executing sequentially in one LLM round
+2026-11-09 23:21:53 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "python", "command": "[bash command omitted - 273 chars]"}
+2026-11-09 23:21:53 | INFO     | [draft|?] [tool-call-body] bash.command (273 chars)
+---- begin ----
+python3 -c "
+import importlib
+for m in ['pandas','numpy','sklearn','lightgbm','xgboost','num2words','inflect','regex','scipy','torch']:
+    try:
+        mod=importlib.import_module(m); print(m, getattr(mod,'__version__','?'))
+    except Exception as e: print(m,'MISSING')
+"
+---- end ----
+2026-11-09 23:21:56 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 3.1s]
+pandas 3.0.1
+numpy 2.4.3
+sklearn 1.8.0
+lightgbm 4.6.0
+xgboost 3.2.0
+num2words MISSING
+inflect MISSING
+regex 2026.2.28
+scipy 1.17.1
+torch 2.11.0+cu128
+2026-11-09 23:21:57 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 23:22:40 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 23:22:40 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "python_inline", "command": "[bash command omitted - 251 chars]"}
+2026-11-09 23:22:40 | INFO     | [draft|?] [tool-call-body] bash.command (251 chars)
+---- begin ----
+python3 - <<'EOF'
+import pandas as pd
+df = pd.read_csv('tmp/data/en_train.csv', dtype={'before':str,'after':str,'class':str}, keep_default_na=False)
+print(df.shape)
+print(df['class'].value_counts())
+print('self frac', (df.before==df.after).mean())
+EOF
+---- end ----
+2026-11-09 23:22:47 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 7.0s]
+(8924976, 5)
+class
+PLAIN         6617274
+PUNCT         1692369
+DATE           232281
+LETTERS        137499
+CARDINAL       120265
+VERBATIM        70160
+MEASURE         13285
+ORDINAL         11386
+DECIMAL          8828
+MONEY            5510
+DIGIT            4929
+ELECTRONIC       4690
+TELEPHONE        3623
+TIME             1318
+FRACTION         1086
+ADDRESS           473
+Name: count, dtype: int64
+self frac 0.9335024542362915
+2026-11-09 23:22:48 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 23:22:52 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 23:22:52 | INFO     | [draft|?] ====== Agent Iteration 7/500 =======
+
+→ bash
+{"command": "python3 - <<'EOF'\nimport pandas as pd, numpy as np\ntr = pd.read_csv('tmp/data/en_train.csv', dtype={'before':str,'after':str,'class':str}, keep_default_na=False)\nte = pd.read_csv('tmp/data/en_test_2.csv', dtype={'before':str}, keep_default_na=False)\nprint('train sent', tr.sentence_id.nunique(), 'test sent', te.sentence_id.nunique())\ng = tr.groupby('before')['after'].agg(['nunique','size'])\namb = g[g['nunique']>1]\nprint('distinct before', len(g), 'ambiguous before', len(amb), 'tokens in ambiguous', amb['size'].sum()/len(tr))\n# test coverage\nseen = set(g.index)\nm = te['before'].isin(seen)\nprint('test token coverage', m.mean(), 'unseen count', (~m).sum())\nprint(te.loc[~m,'before'].value_counts().head(20))\nEOF"}
+2026-11-09 23:23:07 | INFO     | [draft|?] [tool-calls-count] round=6 n=1 first=bash
+2026-11-09 23:23:07 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "python_inline", "command": "[bash command omitted - 715 chars]"}
+2026-11-09 23:23:07 | INFO     | [draft|?] [tool-call-body] bash.command (715 chars)
+---- begin ----
+python3 - <<'EOF'
+import pandas as pd, numpy as np
+tr = pd.read_csv('tmp/data/en_train.csv', dtype={'before':str,'after':str,'class':str}, keep_default_na=False)
+te = pd.read_csv('tmp/data/en_test_2.csv', dtype={'before':str}, keep_default_na=False)
+print('train sent', tr.sentence_id.nunique(), 'test sent', te.sentence_id.nunique())
+g = tr.groupby('before')['after'].agg(['nunique','size'])
+amb = g[g['nunique']>1]
+print('distinct before', len(g), 'ambiguous before', len(amb), 'tokens in ambiguous', amb['size'].sum()/len(tr))
+# test coverage
+seen = set(g.index)
+m = te['before'].isin(seen)
+print('test token coverage', m.mean(), 'unseen count', (~m).sum())
+print(te.loc[~m,'before'].value_counts().head(20))
+EOF
+---- end ----
+2026-11-09 23:23:16 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 8.9s]
+train sent 673259 test sent 74807
+distinct before 455221 ambiguous before 1131 tokens in ambiguous 0.05838222982336311
+test token coverage 0.9674412284277755 unseen count 32346
+before
+Marnix           5
+ｏ                5
+perennials       4
+Yashin           4
+Jankovci         4
+Ameritrade       4
+Poulett          4
+Unmarried        4
+Sittard          4
+Buumi            4
+Brambilla        4
+Contemplation    4
+Styrene          3
+6.8              3
+Sententiarum     3
+Breger           3
+dieux            3
+Krishnamurthy    3
+coloniales       3
+Thalang          3
+Name: count, dtype: int64
+2026-11-09 23:23:17 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 23:23:21 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 23:23:21 | INFO     | [draft|?] ====== Agent Iteration 8/500 =======
+
+→ bash
+{"command": "mkdir -p tmp/logs && python3 - <<'EOF' 2>&1 | tail -40\nimport pandas as pd, numpy as np\ntr = pd.read_csv('tmp/data/en_train.csv', dtype={'before':str,'after':str,'class':str}, keep_default_na=False)\ng = tr.groupby('before')['after'].agg(['nunique','size'])\namb = g[g['nunique']>1].sort_values('size',ascending=False)\nprint(amb.head(30))\n# ambiguity by class\nsub = tr[tr.before.isin(amb.index)]\nprint(sub['class'].value_counts().head(10))\nprint('ambiguous token count', len(sub), 'frac', len(sub)/len(tr))\nEOF"}
+2026-11-09 23:23:36 | INFO     | [draft|?] [tool-calls-count] round=7 n=1 first=bash
+2026-11-09 23:23:36 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "other", "command": "[bash command omitted - 508 chars]"}
+2026-11-09 23:23:36 | INFO     | [draft|?] [tool-call-body] bash.command (508 chars)
+---- begin ----
+mkdir -p tmp/logs && python3 - <<'EOF' 2>&1 | tail -40
+import pandas as pd, numpy as np
+tr = pd.read_csv('tmp/data/en_train.csv', dtype={'before':str,'after':str,'class':str}, keep_default_na=False)
+g = tr.groupby('before')['after'].agg(['nunique','size'])
+amb = g[g['nunique']>1].sort_values('size',ascending=False)
+print(amb.head(30))
+# ambiguity by class
+sub = tr[tr.before.isin(amb.index)]
+print(sub['class'].value_counts().head(10))
+print('ambiguous token count', len(sub), 'frac', len(sub)/len(tr))
+EOF
+---- end ----
+2026-11-09 23:23:45 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 8.7s]
+—             2    9462
+no            2    6387
+2010          3    4403
+2006          2    4137
+2011          3    3898
+2007          2    3832
+I             4    3765
+2008          2    3745
+2009          2    3649
+2004          2    3414
+2005          2    3309
+2012          3    3238
+2000          2    3199
+2003          2    2984
+st            3    2893
+2013          3    2837
+2001          2    2690
+2002          2    2619
+2014          3    2505
+10            3    2471
+II            5    2196
+1999          3    2185
+1998          3    2044
+2015          3    1958
+20            3    1957
+100           2    1911
+1996          3    1907
+class
+PLAIN        249572
+DATE         120300
+PUNCT         68643
+CARDINAL      63143
+VERBATIM      12072
+LETTERS        2815
+DIGIT          2252
+ORDINAL        2132
+DECIMAL         100
+TELEPHONE        29
+Name: count, dtype: int64
+ambiguous token count 521060 frac 0.05838222982336311
+2026-11-09 23:23:45 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 23:23:50 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 23:23:50 | INFO     | [draft|?] ====== Agent Iteration 9/500 =======
+
+→ bash
+{"command": "cat > tmp/baseline_eval.py <<'EOF'\nimport pandas as pd, numpy as np, time\nt0=time.time()\ntr = pd.read_csv('tmp/data/en_train.csv', dtype={'before':str,'after':str,'class':str}, keep_default_na=False)\n# split by sentence\nrng = np.random.RandomState(1)\nsids = tr.sentence_id.unique()\nrng.shuffle(sids)\nn_val = int(len(sids)*0.05)\nval_sids = set(sids[:n_val])\nis_val = tr.sentence_id.isin(val_sids).values\ntrn, val = tr[~is_val], tr[is_val]\nprint('train rows', len(trn), 'val rows', len(val))\n\ncnt = trn.groupby(['before','after']).size().reset_index(name='n')\ncnt = cnt.sort_values(['before','n'], ascending=[True,False])\nmode = cnt.drop_duplicates('before').set_index('before')['n']\ntot = trn.groupby('before').size()\nconf = (mode/tot.reindex(mode.index))\nprint('mean top1 conf', conf.mean(), 'pct before with conf<0.9', (conf<0.9).mean())\n\nval_pred = val['before'].map(cnt.drop_duplicates('before').set_index('before')['after'])\nacc_default = (val_pred.fillna(val['before'])==val['after']).mean()\nprint('dict lookup acc (fallback self):', acc_default)\n# oracle: (before,class) dict\ncnt2 = trn.groupby(['before','class','after']).size().reset_index(name='n').sort_values(['before','class','n'],ascending=[True,True,False])\nmode2 = cnt2.drop_duplicates(['before','class']).set_index(['before','class'])['after']\npred2 = pd.Series(list(zip(val['before'],val['class']))).map(mode2)\npred2.index = val.index\nprint('(before,class) dict acc (true class, fallback self):', (pred2.fillna(val['before'])==val['after']).mean())\nEOF\nSCIENCEFLOW_RESOURCE_INTENT=readonly_cpu python3 tmp/baseline_eval.py 2>&1 | tail -20"}
+2026-11-09 23:24:09 | INFO     | [draft|?] [tool-calls-count] round=8 n=1 first=bash
+2026-11-09 23:24:09 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "write", "command": "[bash command omitted - 1605 chars]"}
+2026-11-09 23:24:09 | INFO     | [draft|?] [tool-call-body] bash.command (1605 chars)
+---- begin ----
+cat > tmp/baseline_eval.py <<'EOF'
+import pandas as pd, numpy as np, time
+t0=time.time()
+tr = pd.read_csv('tmp/data/en_train.csv', dtype={'before':str,'after':str,'class':str}, keep_default_na=False)
+# split by sentence
+rng = np.random.RandomState(1)
+sids = tr.sentence_id.unique()
+rng.shuffle(sids)
+n_val = int(len(sids)*0.05)
+val_sids = set(sids[:n_val])
+is_val = tr.sentence_id.isin(val_sids).values
+trn, val = tr[~is_val], tr[is_val]
+print('train rows', len(trn), 'val rows', len(val))
+
+cnt = trn.groupby(['before','after']).size().reset_index(name='n')
+cnt = cnt.sort_values(['before','n'], ascending=[True,False])
+mode = cnt.drop_duplicates('before').set_index('before')['n']
+tot = trn.groupby('before').size()
+conf = (mode/tot.reindex(mode.index))
+print('mean top1 conf', conf.mean(), 'pct before with conf<0.9', (conf<0.9).mean())
+
+val_pred = val['before'].map(cnt.drop_duplicates('before').set_index('before')['after'])
+acc_default = (val_pred.fillna(val['before'])==val['after']).mean()
+print('dict lookup acc (fallback self):', acc_default)
+# oracle: (before,class) dict
+cnt2 = trn.groupby(['before','class','after']).size().reset_index(name='n').sort_values(['before','class','n'],ascending=[True,True,False])
+mode2 = cnt2.drop_duplicates(['before','class']).set_index(['before','class'])['after']
+pred2 = pd.Series(list(zip(val['before'],val['class']))).map(mode2)
+pred2.index = val.index
+print('(before,class) dict acc (true class, fallback self):', (pred2.fillna(val['before'])==val['after']).mean())
+EOF
+SCIENCEFLOW_RESOURCE_INTENT=readonly_cpu python3 tmp/baseline_eval.py 2>&1 | tail -20
+---- end ----
+2026-11-09 23:24:09 | INFO     | [draft|?] [tool-result] bash exit=err Error: Blocked: do not combine a heredoc file write with Python script execution or long training, inference, validation, feature-extraction, or submission command in the same bash call. Split it into two bash tool calls: first write/update the script, wait for that result, then run the script as a separate foreground bash command so Safety can classify logs, track resources, and stop/replan the execution if needed.
+2026-11-09 23:24:10 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 23:24:10 | INFO     | [draft|?] ====== Agent Iteration 10/500 =======
+
+→ bash
+{"command": "cat > tmp/baseline_eval.py <<'EOF'\nimport pandas as pd, numpy as np, time\nt0=time.time()\ntr = pd.read_csv('tmp/data/en_train.csv', dtype={'before':str,'after':str,'class':str}, keep_default_na=False)\nrng = np.random.RandomState(1)\nsids = tr.sentence_id.unique()\nrng.shuffle(sids)\nn_val = int(len(sids)*0.05)\nval_sids = set(sids[:n_val])\nis_val = tr.sentence_id.isin(val_sids).values\ntrn, val = tr[~is_val], tr[is_val]\nprint('train rows', len(trn), 'val rows', len(val))\n\ncnt = trn.groupby(['before','after']).size().reset_index(name='n')\ncnt = cnt.sort_values(['before','n'], ascending=[True,False])\nuniq = cnt.drop_duplicates('before').set_index('before')\nval_pred = val['before'].map(uniq['after'])\nprint('dict lookup acc (fallback self):', ((val_pred.fillna(val['before']))==val['after']).mean())\ncnt2 = trn.groupby(['before','class','after']).size().reset_index(name='n').sort_values(['before','class','n'],ascending=[True,True,False])\nmode2 = cnt2.drop_duplicates(['before','class']).set_index(['before','class'])['after']\npred2 = pd.Series(list(zip(val['before'],val['class']))).map(mode2)\npred2.index = val.index\nprint('(before,class) dict acc (true class, fallback self):', (pred2.fillna(val['before'])==val['after']).mean())\nprint('elapsed', time.time()-t0)\nEOF\necho written"}
+2026-11-09 23:24:16 | INFO     | [draft|?] [tool-calls-count] round=9 n=1 first=bash
+2026-11-09 23:24:16 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "write", "command": "[bash command omitted - 1283 chars]"}
+2026-11-09 23:24:16 | INFO     | [draft|?] [tool-call-body] bash.command (1283 chars)
+---- begin ----
+cat > tmp/baseline_eval.py <<'EOF'
+import pandas as pd, numpy as np, time
+t0=time.time()
+tr = pd.read_csv('tmp/data/en_train.csv', dtype={'before':str,'after':str,'class':str}, keep_default_na=False)
+rng = np.random.RandomState(1)
+sids = tr.sentence_id.unique()
+rng.shuffle(sids)
+n_val = int(len(sids)*0.05)
+val_sids = set(sids[:n_val])
+is_val = tr.sentence_id.isin(val_sids).values
+trn, val = tr[~is_val], tr[is_val]
+print('train rows', len(trn), 'val rows', len(val))
+
+cnt = trn.groupby(['before','after']).size().reset_index(name='n')
+cnt = cnt.sort_values(['before','n'], ascending=[True,False])
+uniq = cnt.drop_duplicates('before').set_index('before')
+val_pred = val['before'].map(uniq['after'])
+print('dict lookup acc (fallback self):', ((val_pred.fillna(val['before']))==val['after']).mean())
+cnt2 = trn.groupby(['before','class','after']).size().reset_index(name='n').sort_values(['before','class','n'],ascending=[True,True,False])
+mode2 = cnt2.drop_duplicates(['before','class']).set_index(['before','class'])['after']
+pred2 = pd.Series(list(zip(val['before'],val['class']))).map(mode2)
+pred2.index = val.index
+print('(before,class) dict acc (true class, fallback self):', (pred2.fillna(val['before'])==val['after']).mean())
+print('elapsed', time.time()-t0)
+EOF
+echo written
+---- end ----
+2026-11-09 23:24:16 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 0.1s]
+written
+2026-11-09 23:24:16 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 23:24:16 | INFO     | [draft|?] ====== Agent Iteration 11/500 =======
+
+→ bash
+{"command": "SCIENCEFLOW_RESOURCE_INTENT=readonly_cpu python3 tmp/baseline_eval.py 2>&1 | tail -20"}
+2026-11-09 23:24:21 | INFO     | [draft|?] [tool-calls-count] round=10 n=1 first=bash
+2026-11-09 23:24:21 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "other", "command": "[bash command omitted - 85 chars]"}
+2026-11-09 23:24:21 | INFO     | [draft|?] [tool-call-body] bash.command (85 chars)
+---- begin ----
+SCIENCEFLOW_RESOURCE_INTENT=readonly_cpu python3 tmp/baseline_eval.py 2>&1 | tail -20
+---- end ----
+[bash-stream] 
+[K[bash … 5s elapsed, 3595s until timeout]
+[K[bash … 15s elapsed, 3585s until timeout]
+[K[bash … 25s elapsed, 3575s until timeout]
+[K[bash … 36s elapsed, 3564s until timeout]
+[K[bash … 46s elapsed, 3554s until timeout]
+[K[bash … 56s elapsed, 3544s until timeout]
+[Ktrain rows 8479181 val rows 445795
+2026-11-09 23:25:20 | INFO     | [draft|?] [tool-result] bash exit=ok [stream-mode] streamed 1/4 lines to interaction.log
+2026-11-09 23:25:20 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 23:25:26 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 23:25:26 | INFO     | [draft|?] [run-control] score contract invalid: missing required `Final Validation Score: <finite_float>` line
+2026-11-09 23:25:26 | INFO     | [draft|?] ====== Agent Iteration 12/500 =======
+
+→ bash
+{"command": "python3 - <<'EOF'\nimport pandas as pd, numpy as np\ntr = pd.read_csv('tmp/data/en_train.csv', dtype={'before':str,'after':str,'class':str}, keep_default_na=False, nrows=3000000)\nfor c in ['DATE','CARDINAL','MEASURE','MONEY','ORDINAL','DECIMAL','TELEPHONE','DIGIT','LETTERS','VERBATIM','ELECTRONIC','TIME','FRACTION','ADDRESS','PUNCT']:\n    s = tr[tr['class']==c]\n    smp = s.drop_duplicates('before').head(12)\n    print('==',c,len(s))\n    print(list(zip(smp.before.tolist(), smp.after.tolist())))\nEOF"}
+2026-11-09 23:27:14 | INFO     | [draft|?] [tool-calls-count] round=11 n=1 first=bash
+2026-11-09 23:27:14 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "python_inline", "command": "[bash command omitted - 499 chars]"}
+2026-11-09 23:27:14 | INFO     | [draft|?] [tool-call-body] bash.command (499 chars)
+---- begin ----
+python3 - <<'EOF'
+import pandas as pd, numpy as np
+tr = pd.read_csv('tmp/data/en_train.csv', dtype={'before':str,'after':str,'class':str}, keep_default_na=False, nrows=3000000)
+for c in ['DATE','CARDINAL','MEASURE','MONEY','ORDINAL','DECIMAL','TELEPHONE','DIGIT','LETTERS','VERBATIM','ELECTRONIC','TIME','FRACTION','ADDRESS','PUNCT']:
+    s = tr[tr['class']==c]
+    smp = s.drop_duplicates('before').head(12)
+    print('==',c,len(s))
+    print(list(zip(smp.before.tolist(), smp.after.tolist())))
+EOF
+---- end ----
+2026-11-09 23:27:18 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 4.1s]
+== DATE 80821
+[('2006', 'two thousand six'), ('2007', 'two thousand seven'), ('2008', 'two thousand eight'), ('4 March 2014', 'the fourth of march twenty fourteen'), ('April 10, 2013', 'april tenth twenty thirteen'), ('7 August 2007', 'the seventh of august two thousand seven'), ('1987', 'nineteen eighty seven'), ('1996', 'nineteen ninety six'), ('22 September 2015', 'the twenty second of september twenty fifteen'), ('November 4, 2014', 'november fourth twenty fourteen'), ('1916', 'nineteen sixteen'), ('1982', 'nineteen eighty two')]
+== CARDINAL 40572
+[('91', 'ninety one'), ('3', 'three'), ('35', 'thirty five'), ('2', 'two'), ('4', 'four'), ('935', 'nine hundred thirty five'), ('1065520', 'one million sixty five thousand five hundred twenty'), ('9', 'nine'), ('10 ', 'ten'), ('105', 'one hundred five'), ('6', 'six'), ('50', 'fifty')]
+== MEASURE 4742
+[('100 m', 'one hundred meters'), ('60 km', 'sixty kilometers'), ('60%', 'sixty percent'), ('16.4%', 'sixteen point four percent'), ('57.6%', 'fifty seven point six percent'), ('79.20%', 'seventy nine point two o percent'), ('59.30%', 'fifty nine point three o percent'), ('63%', 'sixty three percent'), ('43 km', 'forty three kilometers'), ('26.7 mi', 'twenty six point seven miles'), ('459.0/km²', 'four hundred fifty nine point zero per square kilometers'), ('212.6/km²', 'two hundred twelve point six per square kilometers')]
+== MONEY 1926
+[('$22,750', 'twenty two thousand seven hundred fifty dollars'), ('$29,583', 'twenty nine thousand five hundred eighty three dollars'), ('$1,000,000', 'one million dollars'), ('$1,070,000', 'one million seventy thousand dollars'), ('$29,545', 'twenty nine thousand five hundred forty five dollars'), ('$21,946', 'twenty one thousand nine hundred forty six dollars'), ('$80 million', 'eighty million dollars'), ('$13,559', 'thirteen thousand five hundred fifty nine dollars'), ('£3.4 million', 'three point four million pounds'), ('$16,327', 'sixteen thousand three hundred twenty seven dollars'), ('$50 million', 'fifty million dollars'), ('$123,054,041', 'one hundred twenty three million fifty four thousand forty one dollars')]
+== ORDINAL 3671
+[('21st', 'twenty first'), ('I', 'the first'), ('18th', 'eighteenth'), ('19th', 'nineteenth'), ('2nd', 'second'), ('20th', 'twentieth'), ('X', 'the tenth'), ('74th', 'seventy fourth'), ('XXVth', 'twenty fifth'), ('25th', 'twenty fifth'), ('9th', 'ninth'), ('661st', 'six hundred sixty first')]
+== DECIMAL 3169
+[('.161', 'point one six one'), ('.6', 'point six'), ('1.6', 'one point six'), ('.267', 'point two six seven'), ('.266', 'point two six six'), ('.13', 'point one three'), ('108.5', 'one hundred eight point five'), ('.70', 'point seven o'), ('1.7 million', 'one point seven million'), ('2.42', 'two point four two'), ('3.08', 'three point o eight'), ('2.93', 'two point nine three')]
+== TELEPHONE 1186
+[('978-0-253-34916-3', 'nine seven eight sil o sil two five three sil three four nine one six sil three'), ('0-8108-4934-8', 'o sil eight one o eight sil four nine three four sil eight'), ('77-96925', 'seven seven sil nine six nine two five'), ('0-938768-34-4', 'o sil nine three eight seven six eight sil three four sil four'), ('0-89879-823', 'o sil eight nine eight seven nine sil eight two three'), ('3-534-01959-8', 'three sil five three four sil o one nine five nine sil eight'), ('1-00-CV-788657', 'one sil o o sil c v sil seven eight eight six five seven'), ('0-7506-6169-0', 'o sil seven five o six sil six one six nine sil o'), ('1-84530-019', 'one sil eight four five three o sil o one nine'), ('0-312-25284-6', 'o sil three one two sil two five two eight four sil six'), ('3-89639-522', 'three sil eight nine six three nine sil five two two'), ('033001', 'o three three o o one')]
+== DIGIT 1598
+[('200', 'two o o'), ('747', 'seven four seven'), ('4', 'four'), ('1665', 'one six six five'), ('08', 'o eight'), ('09', 'o nine'), ('9', 'nine'), ('130', 'one three o'), ('2', 'two'), ('2290', 'two two nine o'), ('7-', 'seven'), ('10', 'one o')]
+== LETTERS 46476
+[('IUCN', 'i u c n'), ('BC', 'b c'), ('ALCS', 'a l c s'), ('C.', 'c'), ('J.', 'j'), ('G.', 'g'), ('LP', 'l p'), ('Aceh', 'a c e h'), ('NJ', 'n j'), ('Ukh', 'u k h'), ('NGO', 'n g o'), ('SSP', 's s p')]
+== VERBATIM 23581
+[('-', '-'), ('#', 'number'), ('&', 'and'), ('サ', 'サ'), ('イ', 'イ'), ('バ', 'バ'), ('ー', 'ー'), ('ス', 'ス'), ('レ', 'レ'), ('ッ', 'ッ'), ('ド', 'ド'), ('pp', 'p p')]
+== ELECTRONIC 1551
+[('::', '::'), ('animalsvoice.com', 'a n i m a l s v o i c e dot c o m'), ('http://www.hkdailynews.com.hk/NewsDetail/index/77006Chang,S', 'h t t p colon slash slash w w w dot h k d a i l y n e w s dot com dot h k slash n e w s d e t a i l slash i n d e x slash s e v e n s e v e n o o s i x c h a n g c o m m a s'), ('Rosettacode.org', 'r o s e t t a c o d e dot o r g'), ('KiliLive.com', 'k i l i l i v e dot c o m'), ('Games.com', 'g a m e s dot c o m'), ('hockeydb.com', 'h o c k e y d b dot c o m'), ('TheHuffingtonPost.com', 't h e h u f f i n g t o n p o s t dot c o m'), ('PacificWrecks.com', 'p a c i f i c w r e c k s dot c o m'), ('PopWorld.com', 'p o p w o r l d dot c o m'), ('http://www.stltoday.com/lifestyles/health-med-fit/fitness/trail-of-the-week-bittersweet-woods-and-phantom-forest/article_10fda887-44de-54f4-a134-099d5bc12c1a.htmlPhantom', 'h t t p colon slash slash w w w dot s t l t o d a y dot com slash l i f e s t y l e s slash h e a l t h dash m e d dash f i t slash f i t n e s s slash t r a i l dash o f dash t h e dash w e e k dash b i t t e r s w e e t dash w o o d s dash a n d dash p h a n t o m dash f o r e s t slash a r t i c l e u n d e r s c o r e t e n f d a e i g h t e i g h t s e v e n dash f o r t y f o u r d e dash f i f t y f o u r f f o u r dash a o n e t h r e e f o u r dash o n i n e n i n e d f i v e b c t w e l v e c o n e a dot h t m l p h a n t o m'), ('Catholic-Hierarchy.org', 'c a t h o l i c d a s h h i e r a r c h y dot o r g')]
+== TIME 431
+[('3:00 pm', 'three p m'), ('3:00 am', 'three a m'), ('8 a.m.', 'eight a m'), ('09:45', 'nine forty five'), ('02.26', 'two twenty six'), ('1:00pm', 'one p m'), ('3: 18', 'three eighteen'), ('1pm', 'one p m'), ('4pm', 'four p m'), ('2pm', 'two p m'), ('5pm', 'five p m'), ('12:37', 'twelve thirty seven')]
+== FRACTION 349
+[('1/2007', 'one two thousand seventh'), ('12639/12640', 'twelve thousand six hundred thirty nine twelve thousand six hundred fortieths'), ('10/59', 'ten fifty ninths'), ('11/12', 'eleven twelfths'), ('5/7', 'five sevenths'), ('37 / 38', 'thirty seven thirty eighths'), ('451/452', 'four hundred fifty one four hundred fifty seconds'), ('7½', 'seven and a half'), ('1½', 'one and a half'), ('2/4', 'two quarters'), ('1/4', 'one quarter'), ('1/9', 'one ninth')]
+== ADDRESS 152
+[('A1', 'a one'), ('M3', 'm three'), ('B3', 'b three'), ('C2', 'c two'), ('A78', 'a seventy eight'), ('A76', 'a seventy six'), ('M16', 'm sixteen'), ('A29091', 'a two nine o nine one'), ('I 001', 'i o o one'), ('SR 19', 's r nineteen'), ('SR 266', 's r two sixty six'), ('SR 490', 's r four ninety')]
+== PUNCT 573265
+[('.', '.'), (',', ','), ('(', '('), ('—', '—'), (')', ')'), ('"', '"'), ("'", "'"), (':', ':'), ('!', '!'), ('/', '/'), (';', ';'), ('?', '?')]
+2026-11-09 23:27:18 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 23:27:23 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 23:27:23 | INFO     | [draft|?] ====== Agent Iteration 13/500 =======
+Diction-ary baseline gives 0.9903. Let me analyze the error buckets precisely.
+→ bash
+{"command": "cat > tmp/err_analysis.py <<'EOF'\nimport pandas as pd, numpy as np\ntr = pd.read_csv('tmp/data/en_train.csv', dtype={'before':str,'after':str,'class':str}, keep_default_na=False)\nrng = np.random.RandomState(1)\nsids = tr.sentence_id.unique(); rng.shuffle(sids)\nval_sids = set(sids[:int(len(sids)*0.05)])\nis_val = tr.sentence_id.isin(val_sids).values\ntrn, val = tr[~is_val], tr[is_val]\ncnt = trn.groupby(['before','after']).size().reset_index(name='n').sort_values(['before','n'],ascending=[True,False])\nuniq = cnt.drop_duplicates('before').set_index('before')\nnopts = cnt.groupby('before').size()\npred = val['before'].map(uniq['after'])\nseen = val['before'].isin(uniq.index) & ~val['before'].isin(nopts[nopts>1].index)\namb = val['before'].isin(nopts[nopts>1].index)\nunseen = ~val['before'].isin(uniq.index)\np = pred.fillna(val['before'])\ncorrect = (p==val['after']).values\nprint('total', len(val), 'acc', correct.mean())\nfor name, mask in [('seen_unambig', seen.values), ('ambig', amb.values), ('unseen', unseen.values)]:\n    m = mask\n    print(f'{name}: n={m.sum()} ({m.mean():.4f}) acc={correct[m].mean():.5f} errors={int((~correct[m]).sum())} err_share={(~correct[m]).sum()/(~correct).sum():.3f}')\nprint()\nprint('class distribution of errors:')\nval_e = val.assign(correct=correct)\nprint(val_e[~val_e.correct]['class'].value_counts())\nprint()\nprint('class acc by class (seen_unambig):')\nprint(val_e[seen.values].groupby('class')['correct'].agg(['mean','size']).sort_values('size',ascending=False))\nEOF\necho ok"}
+2026-11-09 23:27:42 | INFO     | [draft|?] [tool-calls-count] round=12 n=1 first=bash
+2026-11-09 23:27:42 | INFO     | [draft|?] [assistant-thinking] Diction-ary baseline gives 0.9903. Let me analyze the error buckets precisely.
+2026-11-09 23:27:42 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "write", "command": "[bash command omitted - 1509 chars]"}
+2026-11-09 23:27:42 | INFO     | [draft|?] [tool-call-body] bash.command (1509 chars)
+---- begin ----
+cat > tmp/err_analysis.py <<'EOF'
+import pandas as pd, numpy as np
+tr = pd.read_csv('tmp/data/en_train.csv', dtype={'before':str,'after':str,'class':str}, keep_default_na=False)
+rng = np.random.RandomState(1)
+sids = tr.sentence_id.unique(); rng.shuffle(sids)
+val_sids = set(sids[:int(len(sids)*0.05)])
+is_val = tr.sentence_id.isin(val_sids).values
+trn, val = tr[~is_val], tr[is_val]
+cnt = trn.groupby(['before','after']).size().reset_index(name='n').sort_values(['before','n'],ascending=[True,False])
+uniq = cnt.drop_duplicates('before').set_index('before')
+nopts = cnt.groupby('before').size()
+pred = val['before'].map(uniq['after'])
+seen = val['before'].isin(uniq.index) & ~val['before'].isin(nopts[nopts>1].index)
+amb = val['before'].isin(nopts[nopts>1].index)
+unseen = ~val['before'].isin(uniq.index)
+p = pred.fillna(val['before'])
+correct = (p==val['after']).values
+print('total', len(val), 'acc', correct.mean())
+for name, mask in [('seen_unambig', seen.values), ('ambig', amb.values), ('unseen', unseen.values)]:
+    m = mask
+    print(f'{name}: n={m.sum()} ({m.mean():.4f}) acc={correct[m].mean():.5f} errors={int((~correct[m]).sum())} err_share={(~correct[m]).sum()/(~correct).sum():.3f}')
+print()
+print('class distribution of errors:')
+val_e = val.assign(correct=correct)
+print(val_e[~val_e.correct]['class'].value_counts())
+print()
+print('class acc by class (seen_unambig):')
+print(val_e[seen.values].groupby('class')['correct'].agg(['mean','size']).sort_values('size',ascending=False))
+EOF
+echo ok
+---- end ----
+2026-11-09 23:27:43 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 0.1s]
+ok
+2026-11-09 23:27:43 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 23:27:43 | INFO     | [draft|?] ====== Agent Iteration 14/500 =======
+
+→ bash
+{"command": "SCIENCEFLOW_RESOURCE_INTENT=readonly_cpu python3 tmp/err_analysis.py 2>&1 | tail -45"}
+2026-11-09 23:27:47 | INFO     | [draft|?] [tool-calls-count] round=13 n=1 first=bash
+2026-11-09 23:27:47 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "other", "command": "[bash command omitted - 84 chars]"}
+2026-11-09 23:27:47 | INFO     | [draft|?] [tool-call-body] bash.command (84 chars)
+---- begin ----
+SCIENCEFLOW_RESOURCE_INTENT=readonly_cpu python3 tmp/err_analysis.py 2>&1 | tail -45
+---- end ----
+[bash-stream] seen_unambig: n=405066 (0.9086) acc=0.99989 errors=43 err_share=0.010
+[bash-stream] ambig: n=25973 (0.0583) acc=0.96716 errors=853 err_share=0.196
+[bash-stream] unseen: n=14756 (0.0331) acc=0.76633 errors=3448 err_share=0.794
+[bash-stream] class distribution of errors:
+2026-11-09 23:28:29 | INFO     | [draft|?] [tool-result] bash exit=ok [stream-mode] streamed 4/43 lines to interaction.log
+2026-11-09 23:28:29 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 23:28:39 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 23:28:39 | INFO     | [draft|?] [run-control] score contract invalid: missing required `Final Validation Score: <finite_float>` line
+2026-11-09 23:28:39 | INFO     | [draft|?] ====== Agent Iteration 15/500 =======
+
+→ bash
+{"command": "cat > tmp/err2.py <<'EOF'\nimport pandas as pd, numpy as np\ntr = pd.read_csv('tmp/data/en_train.csv', dtype={'before':str,'after':str,'class':str}, keep_default_na=False)\nrng = np.random.RandomState(1)\nsids = tr.sentence_id.unique(); rng.shuffle(sids)\nval_sids = set(sids[:int(len(sids)*0.05)])\nis_val = tr.sentence_id.isin(val_sids).values\ntrn, val = tr[~is_val], tr[is_val]\ncnt = trn.groupby(['before','after']).size().reset_index(name='n').sort_values(['before','n'],ascending=[True,False])\nuniq = cnt.drop_duplicates('before').set_index('before')\nnopts = cnt.groupby('before').size()\npred = val['before'].map(uniq['after'])\np = pred.fillna(val['before'])\ncorrect = (p==val['after']).values\nunseen = (~val['before'].isin(uniq.index)).values\nv = val.assign(correct=correct, unseen=unseen)\nu = v[v.unseen]\nprint('UNSEEN by class:')\nprint(u.groupby('class')['correct'].agg(['mean','size']).sort_values('size',ascending=False))\nprint()\nprint('UNSEEN errors sample:')\nue = u[~u.correct]\nprint(len(ue))\nfor cl in ue['class'].value_counts().index[:16]:\n    s = ue[ue['class']==cl]\n    print('==',cl,len(s))\n    print(list(zip(s.before.head(10), s.after.head(10))))\nEOF\necho ok"}
+2026-11-09 23:28:53 | INFO     | [draft|?] [tool-calls-count] round=14 n=1 first=bash
+2026-11-09 23:28:53 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "write", "command": "[bash command omitted - 1171 chars]"}
+2026-11-09 23:28:53 | INFO     | [draft|?] [tool-call-body] bash.command (1171 chars)
+---- begin ----
+cat > tmp/err2.py <<'EOF'
+import pandas as pd, numpy as np
+tr = pd.read_csv('tmp/data/en_train.csv', dtype={'before':str,'after':str,'class':str}, keep_default_na=False)
+rng = np.random.RandomState(1)
+sids = tr.sentence_id.unique(); rng.shuffle(sids)
+val_sids = set(sids[:int(len(sids)*0.05)])
+is_val = tr.sentence_id.isin(val_sids).values
+trn, val = tr[~is_val], tr[is_val]
+cnt = trn.groupby(['before','after']).size().reset_index(name='n').sort_values(['before','n'],ascending=[True,False])
+uniq = cnt.drop_duplicates('before').set_index('before')
+nopts = cnt.groupby('before').size()
+pred = val['before'].map(uniq['after'])
+p = pred.fillna(val['before'])
+correct = (p==val['after']).values
+unseen = (~val['before'].isin(uniq.index)).values
+v = val.assign(correct=correct, unseen=unseen)
+u = v[v.unseen]
+print('UNSEEN by class:')
+print(u.groupby('class')['correct'].agg(['mean','size']).sort_values('size',ascending=False))
+print()
+print('UNSEEN errors sample:')
+ue = u[~u.correct]
+print(len(ue))
+for cl in ue['class'].value_counts().index[:16]:
+    s = ue[ue['class']==cl]
+    print('==',cl,len(s))
+    print(list(zip(s.before.head(10), s.after.head(10))))
+EOF
+echo ok
+---- end ----
+2026-11-09 23:28:53 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 0.1s]
+ok
+2026-11-09 23:28:53 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 23:28:53 | INFO     | [draft|?] ====== Agent Iteration 16/500 =======
+
+→ bash
+{"command": "SCIENCEFLOW_RESOURCE_INTENT=readonly_cpu python3 tmp/err2.py > tmp/logs/err2.log 2>&1; tail -60 tmp/logs/err2.log"}
+2026-11-09 23:28:57 | INFO     | [draft|?] [tool-calls-count] round=15 n=1 first=bash
+2026-11-09 23:28:57 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "other", "command": "[bash command omitted - 113 chars]"}
+2026-11-09 23:28:57 | INFO     | [draft|?] [tool-call-body] bash.command (113 chars)
+---- begin ----
+SCIENCEFLOW_RESOURCE_INTENT=readonly_cpu python3 tmp/err2.py > tmp/logs/err2.log 2>&1; tail -60 tmp/logs/err2.log
+---- end ----
+[bash-stream] UNSEEN errors sample:
+2026-11-09 23:29:57 | INFO     | [draft|?] [tool-result] bash exit=ok [stream-mode] streamed 1/49 lines to interaction.log
+2026-11-09 23:29:57 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 23:30:02 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 23:30:02 | INFO     | [draft|?] [run-control] score contract invalid: missing required `Final Validation Score: <finite_float>` line
+2026-11-09 23:30:02 | INFO     | [draft|?] ====== Agent Iteration 17/500 =======
+
+→ bash
+{"command": "sed -n '1,25p' tmp/logs/err2.log"}
+2026-11-09 23:30:10 | INFO     | [draft|?] [tool-calls-count] round=16 n=1 first=bash
+2026-11-09 23:30:10 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "other", "command": "[bash command omitted - 32 chars]"}
+2026-11-09 23:30:10 | INFO     | [draft|?] [tool-call-body] bash.command (32 chars)
+---- begin ----
+sed -n '1,25p' tmp/logs/err2.log
+---- end ----
+2026-11-09 23:30:10 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 0.1s]
+UNSEEN by class:
+                mean   size
+class                      
+PLAIN       0.997870  11268
+DATE        0.000000   1172
+LETTERS     0.000000    854
+MEASURE     0.006969    287
+CARDINAL    0.000000    286
+ELECTRONIC  0.000000    181
+TELEPHONE   0.000000    172
+MONEY       0.000000    141
+DECIMAL     0.000000    134
+VERBATIM    0.574074    108
+DIGIT       0.000000     53
+TIME        0.000000     46
+FRACTION    0.000000     28
+ADDRESS     0.000000     13
+ORDINAL     0.000000     13
+
+UNSEEN errors sample:
+3448
+== DATE 1172
+[('7 May,', 'the seventh of may'), ('March 3, 1884', 'march third eighteen eighty four'), ('May 16, 1987', 'may sixteenth nineteen eighty seven'), ('16 March 1983', 'the sixteenth of march nineteen eighty three'), ('28 Aug 2013', 'the twenty eighth of august twenty thirteen'), ('Sun. 24 May 2014', 'sunday the twenty fourth of may twenty fourteen'), ('July 1905', 'july nineteen o five'), ('14 January 2002', 'the fourteenth of january two thousand two'), ('2004-12-20', 'the twentieth of december two thousand four'), ('31 May 1968', 'the thirty first of may nineteen sixty eight')]
+== LETTERS 854
+[('PMO', 'p m o'), ('PQ-', 'p q'), ('APATS', 'a p a t s'), ('HCMV', 'h c m v'), ('CBDB', 'c b d b'), ('Smer', 's m e r'), ('DAAC', 'd a a c'), ('Sacz', 's a c z'), ('C. F. W. R.', 'c f w r'), ("SOM's", "s o m's")]
+2026-11-09 23:30:10 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 23:30:10 | INFO     | [draft|?] ====== Agent Iteration 18/500 =======

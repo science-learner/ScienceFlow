@@ -1,0 +1,847 @@
+2026-11-09 20:35:06 | INFO     | [draft|?] [user] You are solving one ML task in a continuous REPL workspace.
+Use only relative workspace paths such as `dataset/`, source files, artifacts, an entry script, and `submission.csv`.
+Inspect the data, build or improve the workspace pipeline, and run validation; `solution.py` is acceptable but not required.
+Choose experiment scale from observed or reasonably estimated cost. A simple full run is appropriate when it or its first comparable held-out/CV metric should finish within about 15 minutes. For an unvalidated route expected to take longer, first run a bounded pilot that preserves the same metric and pipeline structure while reducing samples, epochs, folds, resolution, estimators, or model size. Scale to full data only after that route produces a comparable metric; reuse the pilot code and caches to avoid train/test drift. Make unavoidable long full-scale work resumable and identify its next measurable metric or reusable artifact before starting.
+When useful, declare `execution_scale` as `pilot`, `direct_full`, or `full_after_pilot` without changing resource classification, for example: `SCIENCEFLOW_RESOURCE_VALUE_HINT='{"execution_scale":"pilot","route_id":"stable_route_name"}' python train.py`. Keep the same `route_id` when promoting a pilot to full scale.
+During EDA, inventory all available input modalities/files. For each high-signal modality, either use it in a baseline branch or explicitly record why it is deferred.
+Use a compact single-file solution for simple or short-run tasks. Consider reusable `train.py` / `predict.py` / `util.py` entrypoints only when training is expensive, validation/prediction should be repeated, or shared feature code prevents drift.
+Keep training, feature transforms, prediction, and submission writing aligned through shared functions or shared modules so train/test feature logic does not drift.
+If the current direction is exhausted or you would stop, reply with concise plain text and no tool call.
+A valid full run should create root-level `submission.csv` and print `Final Validation Score: <float>` so the controller can record progress.
+The reported validation score must be computed on validation rows that were not used for training, tuning, or ensemble-weight optimization; if you retrain on train+validation for final submission, print the held-out score from before that retrain. The reported held-out/CV score must come from the same validation split or folds used for final model selection; do not use an older or more optimistic split as a comparable final metric.
+For small labeled datasets or tiny validation sets, treat one split as high-variance route evidence; use repeated/group CV, fold stability, or conservative OOF checks before trusting small holdout gains or repeatedly tuning weights, thresholds, or calibration on the same split.
+Do not use host absolute paths; use workspace-relative scratch paths like `tmp/...`.
+Use allocated compute deliberately. When ResourceContext or local probes show available GPU/CPU resources, treat sustained idle assigned compute as an execution issue to address with device placement, batching, parallelism, caching, data loading, model capacity, search breadth, ensembling, or inference throughput. If a route should remain resource-light, record the reason briefly.
+Base experiment seed: 1. Use this for validation splits, model random_state, and other stochastic choices; worker processes may receive deterministic offsets.
+Worker identity: W01. Use this ID when labeling worker-local notes, artifacts, and stage references.
+Wall-clock budget: about 42300 seconds.
+
+Parallel worker snapshot:
+- There are 2 workers exploring this task independently; use peer progress as high-level search context.
+- W00: no metric-backed stage recorded yet.
+- W01 (this worker): no metric-backed stage recorded yet.
+
+
+ResourceContext snapshot:
+allocated_compute:
+  - worker_id: W01
+  - worker_cpu_list: 0-7
+  - worker_cpu_count: 8
+  - task_cpu_list: 0-15
+...[truncated: 177 more lines, 10947 chars omitted; total 207 lines, 14922 chars]
+2026-11-09 20:35:06 | INFO     | [draft|?] ====== Agent Iteration 1/500 =======
+I'll start by inspecting the workspace and dataset.
+→ bash
+{"command": "pwd; ls -la; echo '---'; du -sh dataset 2>/dev/null; ls -la dataset 2>/dev/null", "thought": "Inspect workspace root and dataset directory."}
+→ bash
+{"command": "git log --oneline -20 -- '*.py' '*.md' 2>/dev/null; echo '---'; git status --short 2>/dev/null | head -50", "thought": "Check git history and status for existing source."}
+2026-11-09 20:35:11 | INFO     | [draft|?] [tool-calls-count] round=0 n=2 first=bash
+2026-11-09 20:35:11 | INFO     | [draft|?] [tool-calls] multi-tool response has 2 calls; executing sequentially in one LLM round
+2026-11-09 20:35:11 | INFO     | [draft|?] [assistant-thinking] I'll start by inspecting the workspace and dataset.
+2026-11-09 20:35:11 | INFO     | [draft|?] [thought] Inspect workspace root and dataset directory.
+2026-11-09 20:35:11 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "other", "command": "[bash command omitted - 79 chars]"}
+2026-11-09 20:35:11 | INFO     | [draft|?] [tool-call-body] bash.command (79 chars)
+---- begin ----
+pwd; ls -la; echo '---'; du -sh dataset 2>/dev/null; ls -la dataset 2>/dev/null
+---- end ----
+2026-11-09 20:35:11 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 0.1s]
+<abs-path><host-path:work>space
+total 48
+drwx------ 8 root root 4096 Nov  9 20:35 .
+drwx------ 5 root root 4096 Nov  9 20:35 ..
+drwx------ 3 root root 4096 Nov  9 20:35 <hidden-control-path>
+drwx------ 8 root root 4096 Nov  9 20:35 <hidden-control-path>
+-rw------- 1 root root  650 Nov  9 20:35 .gitignore
+drwx------ 4 root root 4096 Nov  9 20:35 <hidden-control-path>
+drwx------ 3 root root 4096 Nov  9 20:35 .scienceflow_runs
+drwx------ 2 root root 4096 Nov  9 20:35 dataset
+-rw------- 1 root root 9071 Nov  9 20:35 description.md
+drwx------ 2 root root 4096 Nov  9 20:35 tmp
+---
+28K	dataset
+total 32
+drwx------ 2 root root 4096 Nov  9 20:35 .
+drwx------ 8 root root 4096 Nov  9 20:35 ..
+lrwxrwxrwx 1 root root   72 Nov  9 20:35 description.md -> <extra-root-1>/description.md
+lrwxrwxrwx 1 root root   78 Nov  9 20:35 sampleSubmission.csv -> <extra-root-1>/sampleSubmission.csv
+lrwxrwxrwx 1 root root   67 Nov  9 20:35 test.json -> <extra-root-1>/test.json
+lrwxrwxrwx 1 root root   66 Nov  9 20:35 test.zip -> <extra-root-1>/test.zip
+lrwxrwxrwx 1 root root   68 Nov  9 20:35 train.json -> <extra-root-1>/train.json
+lrwxrwxrwx 1 root root   67 Nov  9 20:35 train.zip -> <extra-root-1>/train.zip
+2026-11-09 20:35:12 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 20:35:12 | INFO     | [draft|?] [thought] Check git history and status for existing source.
+2026-11-09 20:35:12 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "git", "command": "[bash command omitted - 105 chars]"}
+2026-11-09 20:35:12 | INFO     | [draft|?] [tool-call-body] bash.command (105 chars)
+---- begin ----
+git log --oneline -20 -- '*.py' '*.md' 2>/dev/null; echo '---'; git status --short 2>/dev/null | head -50
+---- end ----
+2026-11-09 20:35:12 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 0.1s]
+ea16ad3 Initialize workspace source tracking
+---
+2026-11-09 20:35:12 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 20:35:12 | INFO     | [draft|?] ====== Agent Iteration 2/500 =======
+
+→ bash
+{"command": "python3 -c \"\nimport json\ntr=json.load(open('dataset/train.json'))\nte=json.load(open('dataset/test.json'))\nprint(type(tr), len(tr), len(te))\nprint(sorted(tr[0].keys()))\nprint('---')\nprint(sorted(te[0].keys()))\nprint('--- missing in test vs train:', sorted(set(tr[0])-set(te[0])))\nprint('--- missing in train vs test:', sorted(set(te[0])-set(tr[0])))\n\"\n"}
+→ bash
+{"command": "head -3 dataset/sampleSubmission.csv; wc -l dataset/sampleSubmission.csv; python3 -c \"import sklearn,scipy,numpy;print(sklearn.__version__,scipy.__version__,numpy.__version__)\"; python3 -c \"import lightgbm;print('lgb',lightgbm.__version__)\" 2>&1|tail -1; python3 -c \"import xgboost;print('xgb',xgboost.__version__)\" 2>&1|tail -1; python3 -c \"import torch;print('torch',torch.__version__, torch.cuda.is_available())\" 2>&1|tail -1; python3 -c \"import transformers;print('tf',transformers.__version__)\" 2>&1|tail -1"}
+2026-11-09 20:35:16 | INFO     | [draft|?] [tool-calls-count] round=1 n=2 first=bash
+2026-11-09 20:35:16 | INFO     | [draft|?] [tool-calls] multi-tool response has 2 calls; executing sequentially in one LLM round
+2026-11-09 20:35:16 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "python", "command": "[bash command omitted - 351 chars]"}
+2026-11-09 20:35:16 | INFO     | [draft|?] [tool-call-body] bash.command (351 chars)
+---- begin ----
+python3 -c "
+import json
+tr=json.load(open('dataset/train.json'))
+te=json.load(open('dataset/test.json'))
+print(type(tr), len(tr), len(te))
+print(sorted(tr[0].keys()))
+print('---')
+print(sorted(te[0].keys()))
+print('--- missing in test vs train:', sorted(set(tr[0])-set(te[0])))
+print('--- missing in train vs test:', sorted(set(te[0])-set(tr[0])))
+"
+
+---- end ----
+2026-11-09 20:35:17 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 0.2s]
+<class 'list'> 2878 1162
+['giver_username_if_known', 'number_of_downvotes_of_request_at_retrieval', 'number_of_upvotes_of_request_at_retrieval', 'post_was_edited', 'request_id', 'request_number_of_comments_at_retrieval', 'request_text', 'request_text_edit_aware', 'request_title', 'requester_account_age_in_days_at_request', 'requester_account_age_in_days_at_retrieval', 'requester_days_since_first_post_on_raop_at_request', 'requester_days_since_first_post_on_raop_at_retrieval', 'requester_number_of_comments_at_request', 'requester_number_of_comments_at_retrieval', 'requester_number_of_comments_in_raop_at_request', 'requester_number_of_comments_in_raop_at_retrieval', 'requester_number_of_posts_at_request', 'requester_number_of_posts_at_retrieval', 'requester_number_of_posts_on_raop_at_request', 'requester_number_of_posts_on_raop_at_retrieval', 'requester_number_of_subreddits_at_request', 'requester_received_pizza', 'requester_subreddits_at_request', 'requester_upvotes_minus_downvotes_at_request', 'requester_upvotes_minus_downvotes_at_retrieval', 'requester_upvotes_plus_downvotes_at_request', 'requester_upvotes_plus_downvotes_at_retrieval', 'requester_user_flair', 'requester_username', 'unix_timestamp_of_request', 'unix_timestamp_of_request_utc']
+---
+['giver_username_if_known', 'request_id', 'request_text_edit_aware', 'request_title', 'requester_account_age_in_days_at_request', 'requester_days_since_first_post_on_raop_at_request', 'requester_number_of_comments_at_request', 'requester_number_of_comments_in_raop_at_request', 'requester_number_of_posts_at_request', 'requester_number_of_posts_on_raop_at_request', 'requester_number_of_subreddits_at_request', 'requester_subreddits_at_request', 'requester_upvotes_minus_downvotes_at_request', 'requester_upvotes_plus_downvotes_at_request', 'requester_username', 'unix_timestamp_of_request', 'unix_timestamp_of_request_utc']
+--- missing in test vs train: ['number_of_downvotes_of_request_at_retrieval', 'number_of_upvotes_of_request_at_retrieval', 'post_was_edited', 'request_number_of_comments_at_retrieval', 'request_text', 'requester_account_age_in_days_at_retrieval', 'requester_days_since_first_post_on_raop_at_retrieval', 'requester_number_of_comments_at_retrieval', 'requester_number_of_comments_in_raop_at_retrieval', 'requester_number_of_posts_at_retrieval', 'requester_number_of_posts_on_raop_at_retrieval', 'requester_received_pizza', 'requester_upvotes_minus_downvotes_at_retrieval', 'requester_upvotes_plus_downvotes_at_retrieval', 'requester_user_flair']
+--- missing in train vs test: []
+2026-11-09 20:35:17 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 20:35:25 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 20:35:25 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "evaluate", "command": "[bash command omitted - 512 chars]"}
+2026-11-09 20:35:25 | INFO     | [draft|?] [tool-call-body] bash.command (512 chars)
+---- begin ----
+head -3 dataset/sampleSubmission.csv; wc -l dataset/sampleSubmission.csv; python3 -c "import sklearn,scipy,numpy;print(sklearn.__version__,scipy.__version__,numpy.__version__)"; python3 -c "import lightgbm;print('lgb',lightgbm.__version__)" 2>&1|tail -1; python3 -c "import xgboost;print('xgb',xgboost.__version__)" 2>&1|tail -1; python3 -c "import torch;print('torch',torch.__version__, torch.cuda.is_available())" 2>&1|tail -1; python3 -c "import transformers;print('tf',transformers.__version__)" 2>&1|tail -1
+---- end ----
+2026-11-09 20:35:25 | INFO     | [draft|?] [tool-result] bash exit=err Error: Blocked: do not pipe long-running training, inference, or feature extraction directly to `tail`/`head`. Run the resource command in the foreground so the Safety can observe full stdout, metrics, artifacts, resource usage, and recoverable-stop markers. If output is verbose, make the script write a log file and print compact periodic summaries while it runs.
+2026-11-09 20:35:25 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 20:35:25 | INFO     | [draft|?] ====== Agent Iteration 3/500 =======
+
+→ bash
+{"command": "head -3 dataset/sampleSubmission.csv; wc -l dataset/sampleSubmission.csv; which python3; python3 -V; python3 -c \"\nimport sklearn,scipy,numpy\nprint('sk',sklearn.__version__,'scipy',scipy.__version__,'np',numpy.__version__)\nfor m in ['lightgbm','xgboost','catboost','torch','transformers','sentence_transformers']:\n    try:\n        mod=__import__(m); print(m, getattr(mod,'__version__','?'))\n    except Exception as e: print(m,'MISSING')\n\""}
+→ bash
+{"command": "python3 -c \"\nimport json,collections\ntr=json.load(open('dataset/train.json'))\ny=[r['requester_received_pizza'] for r in tr]\nprint('n',len(y),'pos',sum(y),'rate',sum(y)/len(y))\nprint(collections.Counter([str(x) for x in y]))\nprint(collections.Counter([r['requester_user_flair'] for r in tr]))\nprint(collections.Counter([r['giver_username_if_known']!='N/A' for r in tr]))\n# text len stats\nimport statistics\nL=[len(r['request_text_edit_aware'] or '') for r in tr]\nprint('len', min(L), statistics.median(L), max(L))\nprint(tr[0]['request_title'])\nprint(tr[0]['request_text_edit_aware'][:400])\n\"\n"}
+2026-11-09 20:35:30 | INFO     | [draft|?] [tool-calls-count] round=2 n=2 first=bash
+2026-11-09 20:35:30 | INFO     | [draft|?] [tool-calls] multi-tool response has 2 calls; executing sequentially in one LLM round
+2026-11-09 20:35:30 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "evaluate", "command": "[bash command omitted - 437 chars]"}
+2026-11-09 20:35:30 | INFO     | [draft|?] [tool-call-body] bash.command (437 chars)
+---- begin ----
+head -3 dataset/sampleSubmission.csv; wc -l dataset/sampleSubmission.csv; which python3; python3 -V; python3 -c "
+import sklearn,scipy,numpy
+print('sk',sklearn.__version__,'scipy',scipy.__version__,'np',numpy.__version__)
+for m in ['lightgbm','xgboost','catboost','torch','transformers','sentence_transformers']:
+    try:
+        mod=__import__(m); print(m, getattr(mod,'__version__','?'))
+    except Exception as e: print(m,'MISSING')
+"
+---- end ----
+[bash-stream] 1163 dataset/sampleSubmission.csv
+2026-11-09 20:35:43 | INFO     | [draft|?] [tool-result] bash exit=ok [stream-mode] streamed 1/14 lines to interaction.log
+2026-11-09 20:35:43 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 20:35:46 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 20:35:46 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "python", "command": "[bash command omitted - 590 chars]"}
+2026-11-09 20:35:46 | INFO     | [draft|?] [tool-call-body] bash.command (590 chars)
+---- begin ----
+python3 -c "
+import json,collections
+tr=json.load(open('dataset/train.json'))
+y=[r['requester_received_pizza'] for r in tr]
+print('n',len(y),'pos',sum(y),'rate',sum(y)/len(y))
+print(collections.Counter([str(x) for x in y]))
+print(collections.Counter([r['requester_user_flair'] for r in tr]))
+print(collections.Counter([r['giver_username_if_known']!='N/A' for r in tr]))
+# text len stats
+import statistics
+L=[len(r['request_text_edit_aware'] or '') for r in tr]
+print('len', min(L), statistics.median(L), max(L))
+print(tr[0]['request_title'])
+print(tr[0]['request_text_edit_aware'][:400])
+"
+
+---- end ----
+2026-11-09 20:35:47 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 0.4s]
+n 2878 pos 715 rate 0.24843641417651147
+Counter({'False': 2163, 'True': 715})
+Counter({None: 2163, 'shroom': 677, 'PIF': 38})
+Counter({False: 2670, True: 208})
+len 0 302.0 4460
+[REQUEST] Oceanside, Ca. USA-  US Marine getting ready to deploy.
+I will soon be going on a long deployment which I'm not aloud to discuss but willing to give some info if you ask. Just wanna eat some of the stuff America has to offer before I leave for a long time to Afganistan.
+2026-11-09 20:35:47 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 20:35:51 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 20:35:51 | INFO     | [draft|?] ====== Agent Iteration 4/500 =======
+
+→ bash
+{"command": "python3 -c \"\nimport json,collections\ntr=json.load(open('dataset/train.json')); te=json.load(open('dataset/test.json'))\nprint('test giver known', collections.Counter([r['giver_username_if_known']!='N/A' for r in te]))\nprint('train giver known vs y:')\nimport itertools\nprint(collections.Counter([(r['giver_username_if_known']!='N/A', r['requester_received_pizza']) for r in tr]))\nprint('test subreddits empty', sum(1 for r in te if not r['requester_subreddits_at_request']))\nprint('test comments len', collections.Counter([r['requester_number_of_comments_at_request']>0 for r in te]))\nprint('train/test account age med', sorted(r['requester_account_age_in_days_at_request'] for r in tr)[1400], sorted(r['requester_account_age_in_days_at_request'] for r in te)[580])\nimport datetime\nprint('train ts range', datetime.datetime.utcfromtimestamp(min(r['unix_timestamp_of_request_utc'] for r in tr)), datetime.datetime.utcfromtimestamp(max(r['unix_timestamp_of_request_utc'] for r in tr)))\nprint('test ts range', datetime.datetime.utcfromtimestamp(min(r['unix_timestamp_of_request_utc'] for r in te)), datetime.datetime.utcfromtimestamp(max(r['unix_timestamp_of_request_utc'] for r in te)))\n\"\n"}
+→ bash
+{"command": "python3 -c \"\nimport json\ntr=json.load(open('dataset/train.json'))\nfor k in ['requester_account_age_in_days_at_request','requester_days_since_first_post_on_raop_at_request','requester_number_of_comments_at_request','requester_number_of_posts_at_request','requester_number_of_subreddits_at_request','requester_upvotes_plus_downvotes_at_request','requester_upvotes_minus_downvotes_at_request','requester_number_of_comments_in_raop_at_request','requester_number_of_posts_on_raop_at_request']:\n    vals=[r[k] for r in tr]\n    print(k, type(vals[0]).__name__, min(vals), max(vals), sorted(vals)[len(vals)//2])\n\"; nvidia-smi -L 2>&1 | head -5; free -g | head -2; nproc"}
+2026-11-09 20:36:03 | INFO     | [draft|?] [tool-calls-count] round=3 n=2 first=bash
+2026-11-09 20:36:03 | INFO     | [draft|?] [tool-calls] multi-tool response has 2 calls; executing sequentially in one LLM round
+2026-11-09 20:36:03 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "python", "command": "[bash command omitted - 1185 chars]"}
+2026-11-09 20:36:03 | INFO     | [draft|?] [tool-call-body] bash.command (1185 chars)
+---- begin ----
+python3 -c "
+import json,collections
+tr=json.load(open('dataset/train.json')); te=json.load(open('dataset/test.json'))
+print('test giver known', collections.Counter([r['giver_username_if_known']!='N/A' for r in te]))
+print('train giver known vs y:')
+import itertools
+print(collections.Counter([(r['giver_username_if_known']!='N/A', r['requester_received_pizza']) for r in tr]))
+print('test subreddits empty', sum(1 for r in te if not r['requester_subreddits_at_request']))
+print('test comments len', collections.Counter([r['requester_number_of_comments_at_request']>0 for r in te]))
+print('train/test account age med', sorted(r['requester_account_age_in_days_at_request'] for r in tr)[1400], sorted(r['requester_account_age_in_days_at_request'] for r in te)[580])
+import datetime
+print('train ts range', datetime.datetime.utcfromtimestamp(min(r['unix_timestamp_of_request_utc'] for r in tr)), datetime.datetime.utcfromtimestamp(max(r['unix_timestamp_of_request_utc'] for r in tr)))
+print('test ts range', datetime.datetime.utcfromtimestamp(min(r['unix_timestamp_of_request_utc'] for r in te)), datetime.datetime.utcfromtimestamp(max(r['unix_timestamp_of_request_utc'] for r in te)))
+"
+
+---- end ----
+2026-11-09 20:36:03 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 0.2s]
+test giver known Counter({False: 1083, True: 79})
+train giver known vs y:
+Counter({(False, False): 2163, (False, True): 507, (True, True): 208})
+test subreddits empty 205
+test comments len Counter({True: 805, False: 357})
+train/test account age med 142.85181712962964 168.0777199074074
+train ts range 2011-05-23 20:29:10 2013-10-09 18:51:12
+test ts range 2011-02-14 22:28:57 2013-10-11 20:27:12
+2026-11-09 20:36:03 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 20:36:08 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 20:36:08 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "python", "command": "[bash command omitted - 661 chars]"}
+2026-11-09 20:36:08 | INFO     | [draft|?] [tool-call-body] bash.command (661 chars)
+---- begin ----
+python3 -c "
+import json
+tr=json.load(open('dataset/train.json'))
+for k in ['requester_account_age_in_days_at_request','requester_days_since_first_post_on_raop_at_request','requester_number_of_comments_at_request','requester_number_of_posts_at_request','requester_number_of_subreddits_at_request','requester_upvotes_plus_downvotes_at_request','requester_upvotes_minus_downvotes_at_request','requester_number_of_comments_in_raop_at_request','requester_number_of_posts_on_raop_at_request']:
+    vals=[r[k] for r in tr]
+    print(k, type(vals[0]).__name__, min(vals), max(vals), sorted(vals)[len(vals)//2])
+"; nvidia-smi -L 2>&1 | head -5; free -g | head -2; nproc
+---- end ----
+2026-11-09 20:36:08 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 0.2s]
+requester_account_age_in_days_at_request float 0.0 2809.750787037037 155.2417824074074
+requester_days_since_first_post_on_raop_at_request float 0.0 785.4576851851851 0.0
+requester_number_of_comments_at_request int 0 981 22
+requester_number_of_posts_at_request int 0 867 4
+requester_number_of_subreddits_at_request int 0 186 11
+requester_upvotes_plus_downvotes_at_request int 0 1286864 336
+requester_upvotes_minus_downvotes_at_request int -67 155010 171
+requester_number_of_comments_in_raop_at_request int 0 88 0
+requester_number_of_posts_on_raop_at_request int 0 5 0
+GPU 0: RTX 4090 (UUID: GPU-ade6f3ef-f66d-bff5-345b-0adbe6acc092)
+GPU 1: RTX 4090 (UUID: GPU-dbb3d1b4-4f5a-49c2-0982-d2ec4ebbfebf)
+GPU 2: RTX 4090 (UUID: GPU-3d33af02-45ab-0a92-d806-47888df6ee52)
+GPU 3: RTX 4090 (UUID: GPU-06add561-6831-47c1-5db3-414f3da84ea6)
+               total        used        free      shared  buff/cache   available
+Mem:             251          15          57           0         177         233
+8
+2026-11-09 20:36:09 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 20:36:14 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 20:36:14 | INFO     | [draft|?] ====== Agent Iteration 5/500 =======
+
+→ bash
+{"command": "env | grep -i -E 'cuda|seed|scienceflow' | sort; echo '---'; python3 -c \"\nimport torch\nprint(torch.cuda.is_available(), torch.cuda.device_count())\nif torch.cuda.is_available(): print(torch.cuda.get_device_name(0))\n\"; echo '--- hf cache ---'; ls ~/.cache/huggingface 2>/dev/null; du -sh ~/.cache/huggingface 2>/dev/null"}
+→ bash
+{"command": "timeout 60 python3 -c \"\nimport urllib.request\ntry:\n    urllib.request.urlopen('https://huggingface.co/api/models/microsoft/deberta-v3-small', timeout=20)\n    print('HF OK')\nexcept Exception as e: print('HF FAIL', e)\n\""}
+2026-11-09 20:36:23 | INFO     | [draft|?] [tool-calls-count] round=4 n=2 first=bash
+2026-11-09 20:36:23 | INFO     | [draft|?] [tool-calls] multi-tool response has 2 calls; executing sequentially in one LLM round
+2026-11-09 20:36:23 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "other", "command": "[bash command omitted - 318 chars]"}
+2026-11-09 20:36:23 | INFO     | [draft|?] [tool-call-body] bash.command (318 chars)
+---- begin ----
+env | grep -i -E 'cuda|seed|scienceflow' | sort; echo '---'; python3 -c "
+import torch
+print(torch.cuda.is_available(), torch.cuda.device_count())
+if torch.cuda.is_available(): print(torch.cuda.get_device_name(0))
+"; echo '--- hf cache ---'; ls ~/.cache/huggingface 2>/dev/null; du -sh ~/.cache/huggingface 2>/dev/null
+---- end ----
+[bash-stream] SCIENCEFLOW_CANDIDATE_ARTIFACT=submission.csv
+[bash-stream] SCIENCEFLOW_CANDIDATE_ARTIFACT_KIND=submission_csv
+[bash-stream] SCIENCEFLOW_PARALLEL_LNR_JSON={"wall_clock_budget_sec": 43200, "max_steps": 500, "num_workers": 2, "omp_threads_cap": 8, "seed": 1, "resource_control_mode": "resource_smart_llm", "resource_gpu_max_request": 1, "resource_gpu_default_request": 1, "resource_gpu_max_heavy_per_gpu": 1, "merge_enabled": true, "final_artifact_mode": "workspace", "global_merge_wall_clock_sec": 900, "merge_required_finals": 1, "merge_max_finals": 1, "resource_gpu_pool": ["3"], "resource_monitor_enabled": true, "resource_monitor_kill_enabled": true, "resource_monitor_kill_mode": "arbiter", "resource_review_state_enabled": true, "resource_context_prompt_enabled": true, "resource_runtime_enabled": true, "resource_gpu_queue_enabled": true, "resource_gpu_admission_queue_enabled": true, "resource_admission_llm_enabled": true, "resource_observation_enabled": true, "resource_arbiter_enabled": true, "resource_arbiter_mode": "llm", "resource_main_agent_advisory_enabled": true, "resource_gpu_share_enabled": true}
+2026-11-09 20:36:25 | INFO     | [draft|?] [tool-result] bash exit=ok [stream-mode] streamed 3/44 lines to interaction.log
+2026-11-09 20:36:26 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 20:36:30 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 20:36:30 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "other", "command": "[bash command omitted - 217 chars]"}
+2026-11-09 20:36:30 | INFO     | [draft|?] [tool-call-body] bash.command (217 chars)
+---- begin ----
+timeout 60 python3 -c "
+import urllib.request
+try:
+    urllib.request.urlopen('https://huggingface.co/api/models/microsoft/deberta-v3-small', timeout=20)
+    print('HF OK')
+except Exception as e: print('HF FAIL', e)
+"
+---- end ----
+[bash-stream] HF FAIL <urlopen error [Errno 111] Connection refused>
+2026-11-09 20:36:30 | INFO     | [draft|?] [tool-result] bash exit=ok [stream-mode] streamed 1/1 lines to interaction.log
+2026-11-09 20:36:30 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 20:36:36 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 20:36:36 | INFO     | [draft|?] ====== Agent Iteration 6/500 =======
+
+→ bash
+{"command": "ls ~/.cache/huggingface/hub; echo '---'; du -sh ~/.cache/huggingface/hub/* 2>/dev/null | sort -h | tail -20"}
+→ bash
+{"command": "pip list 2>/dev/null | grep -i -E 'glove|gensim|word|embedd|fasttext|textblob|nltk|spacy|vader'; ls /usr/share/nltk_data /root/nltk_data 2>/dev/null | head"}
+2026-11-09 20:36:40 | INFO     | [draft|?] [tool-calls-count] round=5 n=2 first=bash
+2026-11-09 20:36:40 | INFO     | [draft|?] [tool-calls] multi-tool response has 2 calls; executing sequentially in one LLM round
+2026-11-09 20:36:40 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "inspect", "command": "[bash command omitted - 107 chars]"}
+2026-11-09 20:36:40 | INFO     | [draft|?] [tool-call-body] bash.command (107 chars)
+---- begin ----
+ls ~/.cache/huggingface/hub; echo '---'; du -sh ~/.cache/huggingface/hub/* 2>/dev/null | sort -h | tail -20
+---- end ----
+2026-11-09 20:36:40 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 0.1s]
+CACHEDIR.TAG
+datasets--behavior-1k--zipped-datasets
+datasets--pandaele--bh1k-2026-submission
+models--IliaLarchenko--behavior_submission
+models--timm--vit_base_patch16_224.augreg_in21k
+version.txt
+---
+4.0K	/root/.cache/huggingface/hub/CACHEDIR.TAG
+4.0K	/root/.cache/huggingface/hub/version.txt
+12K	/root/.cache/huggingface/hub/datasets--behavior-1k--zipped-datasets
+12K	/root/.cache/huggingface/hub/models--IliaLarchenko--behavior_submission
+32K	/root/.cache/huggingface/hub/datasets--pandaele--bh1k-2026-submission
+392M	/root/.cache/huggingface/hub/models--timm--vit_base_patch16_224.augreg_in21k
+2026-11-09 20:36:40 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 20:36:40 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "other", "command": "[bash command omitted - 155 chars]"}
+2026-11-09 20:36:40 | INFO     | [draft|?] [tool-call-body] bash.command (155 chars)
+---- begin ----
+pip list 2>/dev/null | grep -i -E 'glove|gensim|word|embedd|fasttext|textblob|nltk|spacy|vader'; ls /usr/share/nltk_data /root/nltk_data 2>/dev/null | head
+---- end ----
+2026-11-09 20:36:40 | INFO     | [draft|?] [tool-result] bash exit=err Error: Blocked: bash is workspace-scoped in this REPL. Found path outside the logical workspace boundary: `<host-path:nltk_data>`, `<host-path:nltk_data>`. cwd is already the task workspace; use relative paths such as `dataset/`, `solution.py`, `submission.csv`, or `tmp/...`. Do not use host absolute paths, `/`, or `..` parent-directory escapes.
+2026-11-09 20:36:41 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 20:36:41 | INFO     | [draft|?] ====== Agent Iteration 7/500 =======
+No internet access to HF; only classic NLP is available. Let me check libs and then build a fast baseline.
+→ bash
+{"command": "python3 -c \"\nmods=['gensim','nltk','textblob','vaderSentiment','emoji','scipy','pandas','statsmodels']\nfor m in mods:\n    try:\n        __import__(m); print(m,'ok')\n    except Exception: print(m,'MISSING')\n\"; python3 -c \"import nltk; print(nltk.data.path)\" 2>&1 | tail -2"}
+→ bash
+{"command": "timeout 40 pip download --no-deps -d tmp/piptest six 2>&1 | tail -5"}
+2026-11-09 20:36:50 | INFO     | [draft|?] [tool-calls-count] round=6 n=2 first=bash
+2026-11-09 20:36:50 | INFO     | [draft|?] [tool-calls] multi-tool response has 2 calls; executing sequentially in one LLM round
+2026-11-09 20:36:50 | INFO     | [draft|?] [assistant-thinking] No internet access to HF; only classic NLP is available. Let me check libs and then build a fast baseline.
+2026-11-09 20:36:50 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "python", "command": "[bash command omitted - 270 chars]"}
+2026-11-09 20:36:50 | INFO     | [draft|?] [tool-call-body] bash.command (270 chars)
+---- begin ----
+python3 -c "
+mods=['gensim','nltk','textblob','vaderSentiment','emoji','scipy','pandas','statsmodels']
+for m in mods:
+    try:
+        __import__(m); print(m,'ok')
+    except Exception: print(m,'MISSING')
+"; python3 -c "import nltk; print(nltk.data.path)" 2>&1 | tail -2
+---- end ----
+2026-11-09 20:36:53 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 3.4s]
+gensim MISSING
+nltk ok
+textblob MISSING
+vaderSentiment MISSING
+emoji MISSING
+scipy ok
+pandas ok
+statsmodels MISSING
+['/root/nltk_data', '<abs-path>/nltk_data', '<abs-path>/nltk_data', '<abs-path>/nltk_data', '/usr/share/nltk_data', '/usr/local/share/nltk_data', '/usr/lib/nltk_data', '/usr/local/lib/nltk_data']
+2026-11-09 20:36:53 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 20:36:57 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 20:36:57 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "other", "command": "[bash command omitted - 67 chars]"}
+2026-11-09 20:36:57 | INFO     | [draft|?] [tool-call-body] bash.command (67 chars)
+---- begin ----
+timeout 40 pip download --no-deps -d tmp/piptest six 2>&1 | tail -5
+---- end ----
+2026-11-09 20:37:15 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 8.3s]
+WARNING: Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'ProxyError('Cannot connect to proxy.', NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x7f6ebf85e060>: Failed to establish a new connection: [Errno 111] Connection refused'))': /simple/six/
+WARNING: Retrying (Retry(total=1, connect=None, read=None, redirect=None, status=None)) after connection broken by 'ProxyError('Cannot connect to proxy.', NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x7f6ebf85e210>: Failed to establish a new connection: [Errno 111] Connection refused'))': /simple/six/
+WARNING: Retrying (Retry(total=0, connect=None, read=None, redirect=None, status=None)) after connection broken by 'ProxyError('Cannot connect to proxy.', NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x7f6ebf85e360>: Failed to establish a new connection: [Errno 111] Connection refused'))': /simple/six/
+ERROR: Could not find a version that satisfies the requirement six (from versions: none)
+ERROR: No matching distribution found for six
+2026-11-09 20:37:15 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 20:37:15 | INFO     | [draft|?] ====== Agent Iteration 8/500 =======
+No internet and no useful pretrained weights in cache, so this is a classic TF-IDF + metadata + GBM task. Let me write the shared feature module.
+→ bash
+{"command": "mkdir -p tmp && cat > util.py <<'PY'\n\"\"\"Shared feature extraction / IO helpers for the Random Acts of Pizza task.\n\nAll transforms used at training time are implemented here so that train.py and\npredict.py cannot drift apart.\n\"\"\"\nfrom __future__ import annotations\n\nimport json\nimport os\nimport re\nfrom typing import Dict, List, Tuple\n\nimport numpy as np\nimport scipy.sparse as sp\nfrom sklearn.feature_extraction.text import TfidfVectorizer\nfrom sklearn.preprocessing import StandardScaler\n\nDATA_DIR = \"dataset\"\nTRAIN_PATH = os.path.join(DATA_DIR, \"train.json\")\nTEST_PATH = os.path.join(DATA_DIR, \"test.json\")\nSAMPLE_PATH = os.path.join(DATA_DIR, \"sampleSubmission.csv\")\nTARGET = \"requester_received_pizza\"\n\n# Only fields that exist in the test file (i.e. available at posting time) may be used.\nNUM_COLS = [\n    \"requester_account_age_in_days_at_request\",\n    \"requester_days_since_first_post_on_raop_at_request\",\n    \"requester_number_of_comments_at_request\",\n    \"requester_number_of_comments_in_raop_at_request\",\n    \"requester_number_of_posts_at_request\",\n    \"requester_number_of_posts_on_raop_at_request\",\n    \"requester_number_of_subreddits_at_request\",\n    \"requester_upvotes_minus_downvotes_at_request\",\n    \"requester_upvotes_plus_downvotes_at_request\",\n]\n\n\ndef seed() -> int:\n    try:\n        return int(os.environ.get(\"SEED\", os.environ.get(\"SCIENCEFLOW_RANDOM_SEED\", \"1\")))\n    except Exception:\n        return 1\n\n\ndef load_raw() -> Tuple[List[dict], List[dict]]:\n    with open(TRAIN_PATH) as f:\n        train = json.load(f)\n    with open(TEST_PATH) as f:\n        test = json.load(f)\n    return train, test\n\n\n# ---------------------------------------------------------------- hand features\nHARDSHIP_WORDS = [\"broke\", \"poor\", \"hungry\", \"starving\", \"hunger\", \"empty\", \"nothing to eat\",\n                  \"no food\", \"rent\", \"bill\", \"bills\", \"paycheck\", \"payday\", \"pay day\", \"paid\",\n                  \"unemployed\", \"unemployment\", \"laid off\", \"job\", \"work\", \"hours\", \"check\",\n                  \"disability\", \"disabled\", \"sick\", \"hospital\", \"medication\", \"surgery\",\n                  \"depress\", \"struggling\", \"struggle\", \"hard time\", \"tough\", \"rough\", \"crisis\",\n                  \"evict\", \"poor college\", \"broke as\"]\nFAMILY_WORDS = [\"kids\", \"kid\", \"child\", \"children\", \"son\", \"daughter\", \"wife\", \"husband\",\n                \"girlfriend\", \"boyfriend\", \"mother\", \"father\", \"mom\", \"dad\", \"family\",\n                \"baby\", \"pregnant\", \"roommate\", \"friend\"]\nMILITARY_WORDS = [\"military\", \"marine\", \"army\", \"navy\", \"soldier\", \"deploy\", \"deployment\",\n                  \"veteran\", \"afghanistan\", \"iraq\", \"base\", \"sergeant\"]\nPOLITE_WORDS = [\"please\", \"thank\", \"thanks\", \"appreciate\", \"sorry\", \"kind\", \"god bless\",\n                \"bless\", \"grateful\", \"anyone\", \"help\", \"hoping\", \"hopefully\", \"wish\"]\nSTUDENT_WORDS = [\"college\", \"student\", \"school\", \"university\", \"semester\", \"finals\", \"exam\",\n                 \"tuition\", \"class\", \"campus\", \"dorm\"]\nRECIP_WORDS = [\"pay it forward\", \"pay it back\", \"return the favor\", \"repay\", \"payback\",\n               \"next time\", \"someday\", \"when i can\", \"reimburse\"]\nCRAVING_WORDS = [\"craving\", \"crave\", \"love pizza\", \"favorite\", \"hungry\", \"delicious\",\n                 \"cheese\", \"pepperoni\", \"domino\", \"pizza hut\", \"papa john\"]\nNEG_WORDS = [\"not\", \"no\", \"never\", \"cant\", \"can't\", \"dont\", \"don't\", \"never\", \"unfortunately\",\n             \"sadly\", \"but\", \"however\"]\nSWEARS = [\"fuck\", \"shit\", \"damn\", \"hell\", \"ass\", \"bitch\", \"piss\", \"crap\"]\n\nLEXICONS = {\n    \"hardship\": HARDSHIP_WORDS,\n    \"family\": FAMILY_WORDS,\n    \"military\": MILITARY_WORDS,\n    \"polite\":
+… [tool args preview truncated here; full JSON in panel below]
+2026-11-09 20:37:57 | INFO     | [draft|?] [tool-calls-count] round=7 n=1 first=bash
+2026-11-09 20:37:57 | INFO     | [draft|?] [assistant-thinking] No internet and no useful pretrained weights in cache, so this is a classic TF-IDF + metadata + GBM task. Let me write the shared feature module.
+2026-11-09 20:37:57 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "evaluate", "command": "[bash command omitted - 13931 chars]"}
+2026-11-09 20:37:57 | INFO     | [draft|?] [tool-call-body] bash.command (13931 chars)
+---- begin ----
+mkdir -p tmp && cat > util.py <<'PY'
+"""Shared feature extraction / IO helpers for the Random Acts of Pizza task.
+
+All transforms used at training time are implemented here so that train.py and
+predict.py cannot drift apart.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+from typing import Dict, List, Tuple
+
+import numpy as np
+import scipy.sparse as sp
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.preprocessing import StandardScaler
+
+DATA_DIR = "dataset"
+TRAIN_PATH = os.path.join(DATA_DIR, "train.json")
+TEST_PATH = os.path.join(DATA_DIR, "test.json")
+SAMPLE_PATH = os.path.join(DATA_DIR, "sampleSubmission.csv")
+TARGET = "requester_received_pizza"
+
+# Only fields that exist in the test file (i.e. available at posting time) may be used.
+NUM_COLS = [
+    "requester_account_age_in_days_at_request",
+    "requester_days_since_first_post_on_raop_at_request",
+    "requester_number_of_comments_at_request",
+    "requester_number_of_comments_in_raop_at_request",
+    "requester_number_of_posts_at_request",
+    "requester_number_of_posts_on_raop_at_request",
+    "requester_number_of_subreddits_at_request",
+    "requester_upvotes_minus_downvotes_at_request",
+    "requester_upvotes_plus_downvotes_at_request",
+]
+
+
+def seed() -> int:
+    try:
+        return int(os.environ.get("SEED", os.environ.get("SCIENCEFLOW_RANDOM_SEED", "1")))
+    except Exception:
+        return 1
+
+
+def load_raw() -> Tuple[List[dict], List[dict]]:
+    with open(TRAIN_PATH) as f:
+        train = json.load(f)
+    with open(TEST_PATH) as f:
+        test = json.load(f)
+    return train, test
+
+
+# ---------------------------------------------------------------- hand features
+HARDSHIP_WORDS = ["broke", "poor", "hungry", "starving", "hunger", "empty", "nothing to eat",
+                  "no food", "rent", "bill", "bills", "paycheck", "payday", "pay day", "paid",
+                  "unemployed", "unemployment", "laid off", "job", "work", "hours", "check",
+                  "disability", "disabled", "sick", "hospital", "medication", "surgery",
+                  "depress", "struggling", "struggle", "hard time", "tough", "rough", "crisis",
+                  "evict", "poor college", "broke as"]
+FAMILY_WORDS = ["kids", "kid", "child", "children", "son", "daughter", "wife", "husband",
+                "girlfriend", "boyfriend", "mother", "father", "mom", "dad", "family",
+                "baby", "pregnant", "roommate", "friend"]
+MILITARY_WORDS = ["military", "marine", "army", "navy", "soldier", "deploy", "deployment",
+                  "veteran", "afghanistan", "iraq", "base", "sergeant"]
+POLITE_WORDS = ["please", "thank", "thanks", "appreciate", "sorry", "kind", "god bless",
+                "bless", "grateful", "anyone", "help", "hoping", "hopefully", "wish"]
+STUDENT_WORDS = ["college", "student", "school", "university", "semester", "finals", "exam",
+                 "tuition", "class", "campus", "dorm"]
+RECIP_WORDS = ["pay it forward", "pay it back", "return the favor", "repay", "payback",
+               "next time", "someday", "when i can", "reimburse"]
+CRAVING_WORDS = ["craving", "crave", "love pizza", "favorite", "hungry", "delicious",
+                 "cheese", "pepperoni", "domino", "pizza hut", "papa john"]
+NEG_WORDS = ["not", "no", "never", "cant", "can't", "dont", "don't", "never", "unfortunately",
+             "sadly", "but", "however"]
+SWEARS = ["fuck", "shit", "damn", "hell", "ass", "bitch", "piss", "crap"]
+
+LEXICONS = {
+    "hardship": HARDSHIP_WORDS,
+    "family": FAMILY_WORDS,
+    "military": MILITARY_WORDS,
+    "polite": POLITE_WORDS,
+    "student": STUDENT_WORDS,
+    "reciprocity": RECIP_WORDS,
+    "craving": CRAVING_WORDS,
+    "negation": NEG_WORDS,
+    "swear": SWEARS,
+}
+
+
+def _count_phrases(text: str, phrases: List[str]) -> int:
+    return sum(1 for p in phrases if p in text)
+
+
+def text_stat_features(title: str, body: str) -> Dict[str, float]:
+    t = (title or "").strip()
+    b = (body or "").strip()
+    full = (t + " \n " + b).lower()
+    words = re.findall(r"[a-z']+", full)
+    nw = len(words)
+    sents = [s for s in re.split(r"[.!?\n]+", full) if s.strip()]
+    f: Dict[str, float] = {}
+    f["t_len"] = len(t)
+    f["b_len"] = len(b)
+    f["t_words"] = len(re.findall(r"[a-z']+", t.lower()))
+    f["b_words"] = nw - f["t_words"]
+    f["n_words"] = nw
+    f["n_sents"] = len(sents)
+    f["mean_sent_len"] = nw / max(1, len(sents))
+    f["n_upper"] = sum(1 for c in (t + b) if c.isupper())
+    f["frac_upper"] = f["n_upper"] / max(1, len(t) + len(b))
+    f["n_excl"] = (t + b).count("!")
+    f["n_quest"] = (t + b).count("?")
+    f["n_ellipsis"] = (t + b).count("...")
+    f["n_comma"] = (t + b).count(",")
+    f["has_dollar"] = 1.0 if "$" in (t + b) else 0.0
+    f["n_digits"] = sum(1 for c in (t + b) if c.isdigit())
+    f["n_newlines"] = b.count("\n")
+    f["n_paragraphs"] = len([p for p in b.split("\n") if p.strip()])
+    f["has_link"] = 1.0 if re.search(r"https?://|www\.", full) else 0.0
+    f["has_request_tag"] = 1.0 if "[request]" in full else 0.0
+    f["has_meta_loc"] = 1.0 if re.search(r"\[(request|meta|request\]|offer)", full) else 0.0
+    f["has_greeting"] = 1.0 if re.match(r"\s*(hi|hey|hello|dear|to whom)", full) else 0.0
+    f["frac_i"] = sum(1 for w in words if w in ("i", "i'm", "im", "me", "my")) / max(1, nw)
+    f["frac_you"] = sum(1 for w in words if w in ("you", "your", "you're")) / max(1, nw)
+    f["frac_we"] = sum(1 for w in words if w in ("we", "our", "us")) / max(1, nw)
+    f["n_unique_words"] = len(set(words))
+    f["type_token_ratio"] = f["n_unique_words"] / max(1, nw)
+    f["is_empty_body"] = 1.0 if len(b) < 20 else 0.0
+    for name, phrases in LEXICONS.items():
+        c = _count_phrases(full, phrases)
+        f[f"lex_{name}_cnt"] = c
+        f[f"lex_{name}_bin"] = 1.0 if c > 0 else 0.0
+    return f
+
+
+SUB_FEATURES = ["n_subreddits"]
+
+
+def build_feature_frames(train: List[dict], test: List[dict]):
+    """Return (numeric DataFrame-ish dict of arrays, text fields, subreddit tokens)."""
+    import pandas as pd
+
+    rows = []
+    for split, recs in (("train", train), ("test", test)):
+        for r in recs:
+            title = r.get("request_title") or ""
+            body = r.get("request_text_edit_aware") or ""
+            d = {"request_id": r["request_id"], "split": split}
+            for c in NUM_COLS:
+                v = r.get(c, 0)
+                d[c] = float(v) if v is not None else 0.0
+            d["giver_known"] = 0.0 if str(r.get("giver_username_if_known", "N/A")) == "N/A" else 1.0
+            d["has_raop_history"] = 1.0 if d["requester_days_since_first_post_on_raop_at_request"] > 0 else 0.0
+            d["raop_posts"] = d["requester_number_of_posts_on_raop_at_request"]
+            d["raop_comments"] = d["requester_number_of_comments_in_raop_at_request"]
+            d["subreddits"] = r.get("requester_subreddits_at_request") or []
+            d["n_sub"] = float(len(d["subreddits"]))
+            ts = float(r.get("unix_timestamp_of_request_utc") or 0.0)
+            d["timestamp"] = ts
+            d.update(text_stat_features(title, body))
+            d["_title"] = title
+            d["_body"] = body
+            if split == "train":
+                d[TARGET] = 1.0 if r[TARGET] else 0.0
+            rows.append(d)
+    df = pd.DataFrame(rows)
+    return df
+
+
+def add_derived(df):
+    """Derived numeric features from raw counters (no target, no leakage)."""
+    age = df["requester_account_age_in_days_at_request"].clip(lower=0)
+    df["log_age"] = np.log1p(age)
+    df["log_comments"] = np.log1p(df["requester_number_of_comments_at_request"].clip(lower=0))
+    df["log_posts"] = np.log1p(df["requester_number_of_posts_at_request"].clip(lower=0))
+    df["log_sub"] = np.log1p(df["n_sub"])
+    df["log_karma_plus"] = np.log1p(df["requester_upvotes_plus_downvotes_at_request"].clip(lower=0))
+    df["log_karma_minus"] = np.sign(df["requester_upvotes_minus_downvotes_at_request"]) * np.log1p(
+        df["requester_upvotes_minus_downvotes_at_request"].abs())
+    df["log_raop_days"] = np.log1p(df["requester_days_since_first_post_on_raop_at_request"].clip(lower=0))
+    df["log_raop_posts"] = np.log1p(df["raop_posts"].clip(lower=0))
+    df["log_raop_comments"] = np.log1p(df["raop_comments"].clip(lower=0))
+    df["karma_ratio"] = df["requester_upvotes_minus_downvotes_at_request"] / (
+        df["requester_upvotes_plus_downvotes_at_request"] + 1.0)
+    df["comments_per_day"] = df["requester_number_of_comments_at_request"] / (age + 1.0)
+    df["posts_per_day"] = df["requester_number_of_posts_at_request"] / (age + 1.0)
+    df["sub_per_day"] = df["n_sub"] / (age + 1.0)
+    df["comments_per_post"] = df["requester_number_of_comments_at_request"] / (
+        df["requester_number_of_posts_at_request"] + 1.0)
+    df["raop_activity"] = df["raop_posts"] + df["raop_comments"]
+    df["new_account"] = (age < 1).astype(float)
+    df["young_account"] = (age < 30).astype(float)
+    df["no_history"] = ((df["requester_number_of_posts_at_request"] == 0) &
+                        (df["requester_number_of_comments_at_request"] == 0)).astype(float)
+    ts = df["timestamp"].astype(float)
+    df["days_since_start"] = (ts - ts.min()) / 86400.0
+    dt = __import__("datetime").datetime
+    import datetime as _dt
+    utc = [_dt.datetime.utcfromtimestamp(t) for t in ts]
+    df["hour"] = [u.hour for u in utc]
+    df["weekday"] = [u.weekday() for u in utc]
+    df["month"] = [u.month for u in utc]
+    df["year"] = [u.year for u in utc]
+    df["is_weekend"] = (df["weekday"] >= 5).astype(float)
+    df["hour_sin"] = np.sin(2 * np.pi * df["hour"] / 24)
+    df["hour_cos"] = np.cos(2 * np.pi * df["hour"] / 24)
+    df["month_sin"] = np.sin(2 * np.pi * df["month"] / 12)
+    df["month_cos"] = np.cos(2 * np.pi * df["month"] / 12)
+    df["dow_sin"] = np.sin(2 * np.pi * df["weekday"] / 7)
+    df["dow_cos"] = np.cos(2 * np.pi * df["weekday"] / 7)
+    return df
+
+
+def numeric_feature_columns(df):
+    drop = {"request_id", "split", "subreddits", "_title", "_body", TARGET}
+    return [c for c in df.columns if c not in drop and df[c].dtype != object]
+
+
+def subreddit_token(r) -> str:
+    return " ".join(sorted(set(str(s).lower().replace("-", "_") for s in r)))
+
+
+def make_text_fields(df):
+    title = df["_title"].fillna("").astype(str)
+    body = df["_body"].fillna("").astype(str)
+    title = title.str.replace(r"\[request\]", " ", case=False, regex=True)
+    combo = (title + " \n " + body).str.lower()
+    return combo.values
+
+
+class FeatureBuilder:
+    """Fit vectorizers on train text only, then transform train/test."""
+
+    def __init__(self, word_min_df=3, char_min_df=3, max_features_word=60000,
+                 max_features_char=120000, n_svd=0):
+        self.word_min_df = word_min_df
+        self.char_min_df = char_min_df
+        self.max_features_word = max_features_word
+        self.max_features_char = max_features_char
+        self.n_svd = n_svd
+        self.word_vec = None
+        self.char_vec = None
+        self.sub_vec = None
+        self.scaler = None
+        self.num_cols = None
+        self.svd = None
+
+    def fit_transform(self, df_train, df_test):
+        tr_text = make_text_fields(df_train)
+        te_text = make_text_fields(df_test)
+        self.word_vec = TfidfVectorizer(
+            sublinear_tf=True, min_df=self.word_min_df, ngram_range=(1, 2),
+            max_features=self.max_features_word, stop_words="english",
+            token_pattern=r"(?u)\b\w[\w']+\b")
+        Xw_tr = self.word_vec.fit_transform(tr_text)
+        Xw_te = self.word_vec.transform(te_text)
+
+        self.char_vec = TfidfVectorizer(
+            sublinear_tf=True, min_df=self.char_min_df, ngram_range=(2, 5),
+            analyzer="char_wb", max_features=self.max_features_char)
+        Xc_tr = self.char_vec.fit_transform(tr_text)
+        Xc_te = self.char_vec.transform(te_text)
+
+        self.sub_vec = TfidfVectorizer(min_df=3, ngram_range=(1, 1), binary=True,
+                                       token_pattern=r"(?u)\S+", max_features=20000)
+        Xs_tr = self.sub_vec.fit_transform([subreddit_token(s) for s in df_train["subreddits"]])
+        Xs_te = self.sub_vec.transform([subreddit_token(s) for s in df_test["subreddits"]])
+
+        self.num_cols = numeric_feature_columns(df_train)
+        Xn_tr = df_train[self.num_cols].to_numpy(dtype=np.float32)
+        Xn_te = df_test[self.num_cols].to_numpy(dtype=np.float32)
+
+        blocks_tr = [Xw_tr, Xc_tr, Xs_tr, sp.csr_matrix(Xn_tr)]
+        blocks_te = [Xw_te, Xc_te, Xs_te, sp.csr_matrix(Xn_te)]
+        Xtr = sp.hstack(blocks_tr, format="csr").astype(np.float32)
+        Xte = sp.hstack(blocks_te, format="csr").astype(np.float32)
+        self.n_blocks = [b.shape[1] for b in blocks_tr]
+        return Xtr, Xte
+
+    def transform_text_blocks(self, df):
+        tr_text = make_text_fields(df)
+        return (self.word_vec.transform(tr_text),
+                self.char_vec.transform(tr_text),
+                self.sub_vec.transform([subreddit_token(s) for s in df["subreddits"]]),
+                sp.csr_matrix(df[self.num_cols].to_numpy(dtype=np.float32)))
+
+
+def write_submission(request_ids, preds, path="submission.csv"):
+    import pandas as pd
+    tmp_path = path + ".tmp"
+    out = pd.DataFrame({"request_id": list(request_ids),
+                        "requester_received_pizza": np.asarray(preds, dtype=float)})
+    sample = pd.read_csv(SAMPLE_PATH)
+    out = sample[["request_id"]].merge(out, on="request_id", how="left")
+    assert out["requester_received_pizza"].notna().all(), "missing predictions"
+    assert len(out) == len(sample)
+    out.to_csv(tmp_path, index=False)
+    os.replace(tmp_path, path)
+    return out
+PY
+python3 -c "import util; tr,te=util.load_raw(); import pandas as pd; df=util.build_feature_frames(tr,te); df=util.add_derived(df); print(df.shape); print(len(util.numeric_feature_columns(df))); print(df['giver_known'].sum(), df.groupby('split')['giver_known'].sum().to_dict())"
+---- end ----
+2026-11-09 20:38:00 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 2.5s]
+(4040, 96)
+90
+287.0 {'test': 79.0, 'train': 208.0}
+2026-11-09 20:38:00 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 20:38:07 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 20:38:07 | INFO     | [draft|?] ====== Agent Iteration 9/500 =======
+Now a baseline training script with CV, to get a valid submission fast.
+→ bash
+{"command": "cat > train.py <<'PY'\n\"\"\"Train models for Random Acts of Pizza and write submission.csv.\n\nCV: repeated stratified K-fold on public train only.  All feature transforms are\nfit inside the CV loop on the training part of each fold (via util.FeatureBuilder)\nso reported scores are honest; the final model is refit on all train data.\n\nUsage:\n    python train.py --tag base            # CV + fit + submission\n\"\"\"\nfrom __future__ import annotations\n\nimport argparse\nimport json\nimport os\nimport time\n\nimport numpy as np\nimport scipy.sparse as sp\nfrom sklearn.metrics import roc_auc_score\nfrom sklearn.model_selection import StratifiedKFold\n\nimport util\n\nSEED = util.seed()\nART = \"artifacts\"\n\n\ndef build_all(tag=\"\"):\n    t0 = time.time()\n    train, test = util.load_raw()\n    df = util.build_feature_frames(train, test)\n    df = util.add_derived(df)\n    tr = df[df[\"split\"] == \"train\"].reset_index(drop=True)\n    te = df[df[\"split\"] == \"test\"].reset_index(drop=True)\n    y = tr[util.TARGET].to_numpy(dtype=np.float32)\n    print(f\"[data] train={len(tr)} test={len(te)} pos_rate={y.mean():.4f} prep={time.time()-t0:.1f}s\", flush=True)\n    return tr, te, y\n\n\ndef get_model(kind, seed):\n    from sklearn.linear_model import LogisticRegression\n    if kind == \"lr_word_char\":\n        return LogisticRegression(C=1.0, max_iter=3000, solver=\"liblinear\", random_state=seed)\n    if kind == \"sgd\":\n        from sklearn.linear_model import SGDClassifier\n        return SGDClassifier(loss=\"log_loss\", alpha=1e-5, max_iter=2000, tol=1e-4,\n                             random_state=seed)\n    if kind == \"lgb\":\n        import lightgbm as lgb\n        return lgb.LGBMClassifier(\n            n_estimators=1200, learning_rate=0.03, num_leaves=16, min_child_samples=25,\n            subsample=0.85, subsample_freq=1, colsample_bytree=0.35,\n            reg_lambda=2.0, reg_alpha=0.5, max_depth=-1, random_state=seed,\n            n_jobs=8, verbose=-1)\n    if kind == \"xgb\":\n        import xgboost as xgb\n        return xgb.XGBClassifier(\n            n_estimators=1200, learning_rate=0.03, max_depth=5, min_child_weight=3,\n            subsample=0.85, colsample_bytree=0.35, reg_lambda=2.0, reg_alpha=0.5,\n            random_state=seed, n_jobs=8, tree_method=\"hist\", eval_metric=\"auc\")\n    if kind == \"et\":\n        from sklearn.ensemble import ExtraTreesClassifier\n        return ExtraTreesClassifier(n_estimators=800, min_samples_leaf=3, max_features=0.15,\n                                    random_state=seed, n_jobs=8)\n    if kind == \"ridge_stack\":\n        from sklearn.linear_model import Ridge\n        return Ridge(alpha=1.0)\n    raise ValueError(kind)\n\n\ndef cv_run(tr, y, kinds, n_splits=5, n_repeats=3, fb_kwargs=None, verbose=True):\n    \"\"\"Return dict kind -> oof array (mean over repeats) using one shared feature build per fold.\"\"\"\n    fb_kwargs = fb_kwargs or {}\n    oof = {k: np.zeros((n_repeats, len(tr)), dtype=np.float64) for k in kinds}\n    aucs = {k: [] for k in kinds}\n    for rep in range(n_repeats):\n        skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=SEED + 100 * rep)\n        for fold, (itr, iva) in enumerate(skf.split(np.zeros(len(y)), y)):\n            dtr = tr.iloc[itr].reset_index(drop=True)\n            dva = tr.iloc[iva].reset_index(drop=True)\n            fb = util.FeatureBuilder(**fb_kwargs)\n            Xtr, _ = fb.fit_transform(dtr, dtr)\n            tblocks = fb.transform_text_blocks(dva)\n            Xva = sp.hstack(tblocks, format=\"csr\").astype(np.float32)\n            for k in kinds:\n                m = get_model(k, SEED + rep * 7 + fold)\n                m.fit(Xtr, y[itr])\n                p = m.predict_proba(Xva)[:, 1]\n                oof[k][rep, iva] = p\n                aucs[k].append(roc_auc_score(y[iva], p))\n            if verbose:\n                print(f\"  rep{rep} fold{fold} \" + \" \".join(\n              
+… [tool args preview truncated here; full JSON in panel below]
+2026-11-09 20:38:27 | INFO     | [draft|?] [tool-calls-count] round=8 n=1 first=bash
+2026-11-09 20:38:27 | INFO     | [draft|?] [assistant-thinking] Now a baseline training script with CV, to get a valid submission fast.
+2026-11-09 20:38:27 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "write", "command": "[bash command omitted - 5872 chars]"}
+2026-11-09 20:38:27 | INFO     | [draft|?] [tool-call-body] bash.command (5872 chars)
+---- begin ----
+cat > train.py <<'PY'
+"""Train models for Random Acts of Pizza and write submission.csv.
+
+CV: repeated stratified K-fold on public train only.  All feature transforms are
+fit inside the CV loop on the training part of each fold (via util.FeatureBuilder)
+so reported scores are honest; the final model is refit on all train data.
+
+Usage:
+    python train.py --tag base            # CV + fit + submission
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import time
+
+import numpy as np
+import scipy.sparse as sp
+from sklearn.metrics import roc_auc_score
+from sklearn.model_selection import StratifiedKFold
+
+import util
+
+SEED = util.seed()
+ART = "artifacts"
+
+
+def build_all(tag=""):
+    t0 = time.time()
+    train, test = util.load_raw()
+    df = util.build_feature_frames(train, test)
+    df = util.add_derived(df)
+    tr = df[df["split"] == "train"].reset_index(drop=True)
+    te = df[df["split"] == "test"].reset_index(drop=True)
+    y = tr[util.TARGET].to_numpy(dtype=np.float32)
+    print(f"[data] train={len(tr)} test={len(te)} pos_rate={y.mean():.4f} prep={time.time()-t0:.1f}s", flush=True)
+    return tr, te, y
+
+
+def get_model(kind, seed):
+    from sklearn.linear_model import LogisticRegression
+    if kind == "lr_word_char":
+        return LogisticRegression(C=1.0, max_iter=3000, solver="liblinear", random_state=seed)
+    if kind == "sgd":
+        from sklearn.linear_model import SGDClassifier
+        return SGDClassifier(loss="log_loss", alpha=1e-5, max_iter=2000, tol=1e-4,
+                             random_state=seed)
+    if kind == "lgb":
+        import lightgbm as lgb
+        return lgb.LGBMClassifier(
+            n_estimators=1200, learning_rate=0.03, num_leaves=16, min_child_samples=25,
+            subsample=0.85, subsample_freq=1, colsample_bytree=0.35,
+            reg_lambda=2.0, reg_alpha=0.5, max_depth=-1, random_state=seed,
+            n_jobs=8, verbose=-1)
+    if kind == "xgb":
+        import xgboost as xgb
+        return xgb.XGBClassifier(
+            n_estimators=1200, learning_rate=0.03, max_depth=5, min_child_weight=3,
+            subsample=0.85, colsample_bytree=0.35, reg_lambda=2.0, reg_alpha=0.5,
+            random_state=seed, n_jobs=8, tree_method="hist", eval_metric="auc")
+    if kind == "et":
+        from sklearn.ensemble import ExtraTreesClassifier
+        return ExtraTreesClassifier(n_estimators=800, min_samples_leaf=3, max_features=0.15,
+                                    random_state=seed, n_jobs=8)
+    if kind == "ridge_stack":
+        from sklearn.linear_model import Ridge
+        return Ridge(alpha=1.0)
+    raise ValueError(kind)
+
+
+def cv_run(tr, y, kinds, n_splits=5, n_repeats=3, fb_kwargs=None, verbose=True):
+    """Return dict kind -> oof array (mean over repeats) using one shared feature build per fold."""
+    fb_kwargs = fb_kwargs or {}
+    oof = {k: np.zeros((n_repeats, len(tr)), dtype=np.float64) for k in kinds}
+    aucs = {k: [] for k in kinds}
+    for rep in range(n_repeats):
+        skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=SEED + 100 * rep)
+        for fold, (itr, iva) in enumerate(skf.split(np.zeros(len(y)), y)):
+            dtr = tr.iloc[itr].reset_index(drop=True)
+            dva = tr.iloc[iva].reset_index(drop=True)
+            fb = util.FeatureBuilder(**fb_kwargs)
+            Xtr, _ = fb.fit_transform(dtr, dtr)
+            tblocks = fb.transform_text_blocks(dva)
+            Xva = sp.hstack(tblocks, format="csr").astype(np.float32)
+            for k in kinds:
+                m = get_model(k, SEED + rep * 7 + fold)
+                m.fit(Xtr, y[itr])
+                p = m.predict_proba(Xva)[:, 1]
+                oof[k][rep, iva] = p
+                aucs[k].append(roc_auc_score(y[iva], p))
+            if verbose:
+                print(f"  rep{rep} fold{fold} " + " ".join(
+                    f"{k}={roc_auc_score(y[iva], oof[k][rep, iva]):.4f}" for k in kinds), flush=True)
+    res = {}
+    for k in kinds:
+        per_rep = [roc_auc_score(y, oof[k][r]) for r in range(n_repeats)]
+        res[k] = dict(oof_mean=oof[k].mean(0), rep_auc=per_rep,
+                      mean_fold_auc=float(np.mean(aucs[k])), mean_rep_auc=float(np.mean(per_rep)))
+        print(f"[cv] {k}: rep_oof_auc={np.round(per_rep,4)} mean={np.mean(per_rep):.5f} "
+              f"(fold mean {np.mean(aucs[k]):.5f})", flush=True)
+    return res
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--tag", default="base")
+    ap.add_argument("--models", default="lr_word_char,lgb,xgb")
+    ap.add_argument("--repeats", type=int, default=3)
+    ap.add_argument("--folds", type=int, default=5)
+    ap.add_argument("--no-submit", action="store_true")
+    args = ap.parse_args()
+    os.makedirs(ART, exist_ok=True)
+
+    tr, te, y = build_all()
+    kinds = args.models.split(",")
+    res = cv_run(tr, y, kinds, n_splits=args.folds, n_repeats=args.repeats)
+
+    best = max(kinds, key=lambda k: res[k]["mean_rep_auc"])
+    np.savez_compressed(os.path.join(ART, f"oof_{args.tag}.npz"),
+                        y=y, **{k: res[k]["oof_mean"] for k in kinds})
+
+    if args.no_submit:
+        print("Final Validation Score: %.5f" % res[best]["mean_rep_auc"])
+        return
+    # refit best single model on all train and predict test
+    fb = util.FeatureBuilder()
+    Xtr, Xte = fb.fit_transform(tr, te)
+    m = get_model(best, SEED)
+    m.fit(Xtr, y)
+    p = m.predict_proba(Xte)[:, 1]
+    util.write_submission(te["request_id"].tolist(), p)
+    json.dump({"tag": args.tag, "best_model": best, "seed": SEED,
+               "cv": {k: res[k]["mean_rep_auc"] for k in kinds}},
+              open(os.path.join(ART, f"metrics_{args.tag}.json"), "w"), indent=2)
+    print(f"[submission] wrote submission.csv via {best}")
+    print("Final Validation Score: %.5f" % res[best]["mean_rep_auc"])
+
+
+if __name__ == "__main__":
+    main()
+PY
+echo written
+---- end ----
+2026-11-09 20:38:27 | INFO     | [draft|?] [tool-result] bash exit=ok [exit=0, 0.1s]
+written
+2026-11-09 20:38:27 | INFO     | [draft|?] [embedded-full-run] skip: embedded disabled=True or already done=False
+2026-11-09 20:38:30 | INFO     | [draft|?] [run-control] metric interpretation rejected: metric interpreter did not find a final validation metric
+2026-11-09 20:38:30 | INFO     | [draft|?] ====== Agent Iteration 10/500 =======
+
+→ bash
+{"command": "SCIENCEFLOW_RESOURCE_INTENT=cpu_support OMP_NUM_THREADS=8 timeout 900 python3 train.py --tag base_r1 --repeats 1 --folds 5 > tmp/train_base_r1.log 2>&1; echo \"exit=$?\"; grep -E '^\\[|^  rep|Final' tmp/train_base_r1.log | tail -20; head -3 submission.csv; wc -l submission.csv"}
+2026-11-09 20:38:36 | INFO     | [draft|?] [tool-calls-count] round=9 n=1 first=bash
+2026-11-09 20:38:36 | INFO     | [draft|?] [tool-call] bash {"bash_kind": "evaluate", "command": "[bash command omitted - 274 chars]"}
+2026-11-09 20:38:36 | INFO     | [draft|?] [tool-call-body] bash.command (274 chars)
+---- begin ----
+SCIENCEFLOW_RESOURCE_INTENT=cpu_support OMP_NUM_THREADS=8 timeout 900 python3 train.py --tag base_r1 --repeats 1 --folds 5 > tmp/train_base_r1.log 2>&1; echo "exit=$?"; grep -E '^\[|^  rep|Final' tmp/train_base_r1.log | tail -20; head -3 submission.csv; wc -l submission.csv
+---- end ----
