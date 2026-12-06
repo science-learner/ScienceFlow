@@ -143,6 +143,11 @@ Agent messages, reasoning, tool calls, evaluator results, resource samples, cost
 lineage are retained as structured events for inspection and future training workflows.
 </p>
 
+As a public example, the complete raw traces of an MLE-bench Lite evaluation
+(22 tasks x 3 seeds, 12-hour budget, November 2026; backbone: DeepSeek
+`deepseek-flash`, serving DeepSeek-V4.1-Flash-1017) are available on the
+[`mlebench-lite-traces`](https://github.com/science-learner/ScienceFlow/tree/mlebench-lite-traces) branch.
+
 ## Task contract
 
 <table width="100%">

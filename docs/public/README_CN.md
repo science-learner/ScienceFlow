@@ -90,6 +90,8 @@ manifest、session 或报告中。详细字段见[模型配置说明](LLM_CONFIG
 4. **持久记忆。** Add 记录通过准入的 Stage 进展；Fold 保留 recent、best-validated 和 anchor-relevant 证据，并压缩旧记录；Unfold/restore 检索带索引的证据与状态，Assemble 为下一分段构造与锚点对应的上下文。
 5. **证据感知执行控制。** 研究 worker 决定科学路线，控制器依据资源可用性、剩余预算、已验证进展和可恢复性，对物理任务进行准入、资源租约、在线监控、限时与停止；有效 worker 状态最终归档到 `merge/finals/final_*`。
 
+作为公开示例，一次 MLE-bench Lite 评测（2026 年 11 月）的完整原始轨迹——22 个任务 × 3 次重复、12 小时预算、基座模型 DeepSeek `deepseek-flash`（即 DeepSeek-V4.1-Flash-1017）——发布在 [`mlebench-lite-traces`](https://github.com/science-learner/ScienceFlow/tree/mlebench-lite-traces) 分支。
+
 ## 系统架构
 
 <p align="center">
