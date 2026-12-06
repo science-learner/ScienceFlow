@@ -13,11 +13,10 @@ in the traces is the real API model ID, not an anonymized placeholder.
 ## Directory layout
 
 ```
-iclr/
-└── seed_{0,1,2}/<task>/          # replication index 0/1/2, 22 tasks each
-    ├── events.jsonl              # key framework events (see below)
-    ├── w00/traj_interaction/traj_interaction.log   # trajectory of worker 0
-    └── w01/traj_interaction/traj_interaction.log   # trajectory of worker 1
+seed_{0,1,2}/<task>/              # replication index 0/1/2, 22 tasks each
+├── events.jsonl                  # key framework events (see below)
+├── w00/traj_interaction/traj_interaction.log   # trajectory of worker 0
+└── w01/traj_interaction/traj_interaction.log   # trajectory of worker 1
 ```
 
 ScienceFlow runs **two parallel search workers** per task (`w00`, `w01`).
