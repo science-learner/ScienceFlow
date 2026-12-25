@@ -12,6 +12,9 @@ var assets embed.FS
 
 func main() {
 	app := NewApp()
+	if banner := serverBanner(); banner != "" {
+		log.Printf("%s | gateway: %s", banner, app.GetGatewayURL())
+	}
 
 	wailsApp := application.New(application.Options{
 		Name: "ScienceFlow",

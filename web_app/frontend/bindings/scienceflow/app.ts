@@ -224,8 +224,7 @@ export function GetGatewayURL(): $CancellablePromise<string> {
 }
 
 /**
- * GetSystemStats returns live resource usage of the local machine. Non-Windows
- * platforms return zeroed values (the desktop build targets Windows).
+ * GetSystemStats returns zeroed values on non-Windows platforms.
  */
 export function GetSystemStats(): $CancellablePromise<$models.SystemStats> {
     return $Call.ByID(549671605).then(($result: any) => {
