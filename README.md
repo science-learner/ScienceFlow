@@ -44,10 +44,9 @@ ScienceFlow/                ← 新建文件夹（名称随意）
 
 启动后按屏幕提示操作（全部直接按**回车**即可）：
 
-1. 提示安装 scienceflow → 回车自动安装；
-2. 提示「启动端口 `[8901]`」 → 回车使用默认端口 **8901**（记住这个端口号）；
-3. 提示端口被占用 → 按提示输入 `y` 结束旧程序，或输入其他端口号；
-4. 看到 `listening on http://0.0.0.0:8901` 即启动成功。**窗口不要关闭**（关闭窗口＝停止服务）。
+1. 提示安装/更新 scienceflow → 回车自动确认；
+2. 启动完成后看到 `listening on http://0.0.0.0:20001` 即成功（端口读取 `config.json` 的 `server.port`，本仓库默认 **20001**）。**窗口不要关闭**（关闭窗口＝停止服务）。
+3. 如需改端口，修改 `config.json` 的 `server.port`，并同步修改 `app_config.yaml` 的 `gateway`。
 
 ### 第三步：启动终端（二选一）
 
@@ -55,24 +54,21 @@ ScienceFlow/                ← 新建文件夹（名称随意）
 
 1. 新建文件夹，放入 `scienceflow_gui.exe` 和 `app_config.yaml`；
 2. 用记事本打开 `app_config.yaml`，把 `gateway` 改成网关地址：
-   - 网关在本机：`gateway: http://127.0.0.1:8901`
-   - 网关在另一台电脑：`gateway: http://那台电脑的IP:8901`
+   - 网关在本机：`gateway: http://127.0.0.1:20001`
+   - 网关在另一台电脑：`gateway: http://那台电脑的IP:20001`
 3. 双击 `scienceflow_gui.exe`，用账号登录（默认管理员 `admin / admin123`）。
 
 **方式 B：Web 服务版（部署在服务器，多人用浏览器访问）**
 
-1. 新建文件夹，放入 `scienceflow_gui-server.exe` 和 `app_config.yaml`；
-2. 用记事本编辑 `app_config.yaml`（网关地址 + 网页访问端口）：
+1. 新建文件夹，放入 server 模式程序 `scienceflow_gui-server.exe` 和 `app_config.yaml`；
+2. 用记事本编辑 `app_config.yaml`，把 `gateway` 指向网关地址：
 
 ```yaml
-gateway: http://127.0.0.1:8901   # 网关地址
-server:
-  host: 0.0.0.0
-  port: 8080                     # 浏览器访问端口，按需修改
+gateway: http://127.0.0.1:20001   # 网关地址，按实际情况修改
 ```
 
-3. 双击启动后，同事在浏览器打开 `http://服务器IP:8080` 即可登录使用；
-4. 多人同时使用互不影响，每人用自己的账号登录（见第四步）。
+3. 服务监听地址由环境变量控制：默认 `http://localhost:8080`；需要其他机器访问时，启动前设置 `WAILS_SERVER_HOST=0.0.0.0` 和 `WAILS_SERVER_PORT=8080`（Windows 可在 cmd 中执行 `set WAILS_SERVER_HOST=0.0.0.0 && scienceflow_gui-server.exe`）；
+4. 启动后终端会打印 `ScienceFlow server listening on http://<地址>:<端口> | gateway: <网关地址>`，浏览器打开该地址即可登录；多人同时使用互不影响，每人用自己的账号登录（见第四步）。
 
 ### 第四步：账号与密码（重要）
 
@@ -98,8 +94,8 @@ admin:                 # 超级管理员账号（role: admin）
 | Windows 提示「已保护你的电脑」 | 点击「更多信息」→「仍要运行」（程序未做数字签名） |
 | 首次启动弹出防火墙提示 | 点击「允许访问」（否则其他电脑无法连接） |
 | 终端登录失败 / 连不上网关 | 确认网关窗口仍在运行；确认 `app_config.yaml` 的地址、端口与网关提示的端口一致 |
-| Web 服务版浏览器打不开 | 确认服务器防火墙放行网页端口（如 8080），浏览器地址以 `http://` 开头 |
-| 端口被占用 | 按网关提示确认结束旧进程，或改用其他端口（终端配置需同步修改） |
+| Web 服务版浏览器打不开 | 确认服务监听在 `0.0.0.0`（设置 `WAILS_SERVER_HOST=0.0.0.0`）、防火墙放行端口，浏览器地址以 `http://` 开头 |
+| 端口被占用 | 修改 `config.json` 的 `server.port`（网关）或 `WAILS_SERVER_PORT`（网页服务），并同步修改 `app_config.yaml` 的 `gateway` |
 
 > 发布包中若没有网关程序 `scienceflow_lgw.exe`，请让技术人员按本文档「二、构建并部署网关服务」编译一次；更详细的配置项见各组件 README。
 
@@ -174,7 +170,7 @@ python -c "import scienceflow, importlib.metadata as m; print(m.version('science
   ? 是否自动安装 scienceflow？ [Y/n]
 ```
 
-引导最后还会提示**启动端口**（交互式默认 `8901`）并检测端口占用：若被占用会显示占用进程并询问是否中止（详见 [log_gateway_server/README.md](log_gateway_server/README.md#启动引导scienceflow-环境自检)）。
+启动引导只负责检测/安装/更新 scienceflow 并打印生效配置；网关端口由 `config.json` 的 `server.port` 决定（详见 [log_gateway_server/README.md](log_gateway_server/README.md)）。
 
 > 若使用自定义解释器或 `uv`，请设置网关配置中的 `agent.python`（如 `"uv run python"`）。
 
@@ -202,7 +198,7 @@ GOOS=linux GOARCH=amd64 go build -o scienceflow_lgw .
 
 ```jsonc
 {
-  "server": { "host": "0.0.0.0", "port": 52001, "sse_path": "/events" },
+  "server": { "host": "0.0.0.0", "port": 20001, "sse_path": "/events" },
   "auth":   { "enabled": true, "file": "AUTH.yaml", "token_ttl": "24h" },
   "agent": {
     "enabled": true,
@@ -249,14 +245,13 @@ admin:                     # 超级管理员：登录后可通过 /users 接口�
 
 启动引导要点：
 
-- **端口**：交互式运行会提示 `启动端口 [8901]`，回车采用默认 8901；`-bootstrap=false` / `-yes` / 后台运行使用 `config.json` 的 `server.port`。若沿用配置端口，请在提示时手动输入；**端口须与桌面端 `app_config.yaml` 的 `gateway` 地址一致**。
-- **端口占用**：显示占用进程名称、PID 与完整命令，交互式可确认是否中止（默认否）——确认后先 `SIGTERM` 优雅终止（Windows `taskkill`），超时未退出再强制终止，并等待端口真正释放后才继续；拒绝或非交互/`-yes` 模式则打印手动命令并以退出码 1 结束，绝不自动杀进程。
-- **安装/更新**：缺失 scienceflow 时确认后自动 `pip install`，拒绝则打印命令并退出；有更新时确认后 `pip install --upgrade`，拒绝则保留当前版本继续。
+- **端口**：直接读取 `config.json` 的 `server.port`（本仓库默认 20001）；端口被占用时启动失败并报错，请修改配置或释放端口。**端口须与桌面端 `app_config.yaml` 的 `gateway` 地址一致**。
+- **安装/更新**：缺失 scienceflow 时确认后自动 `pip install`，拒绝则打印命令并退出；有更新时确认后 `pip install --upgrade`，拒绝则保留当前版本继续；`-bootstrap=false` 可跳过整个引导。
 
 健康检查：
 
 ```bash
-curl http://127.0.0.1:52001/healthz
+curl http://127.0.0.1:20001/healthz
 # {"status":"ok","subscribers":0}
 ```
 
@@ -307,11 +302,11 @@ wails3 dev
 
 ```bash
 cd web_app
-wails3 build            # 产物：bin/scienceflow_gui.exe（Windows）
-wails3 package          # 生成 NSIS 安装包（需安装 makensis）
+wails3 build            # 桌面版：Windows 产物 bin/scienceflow_gui.exe；Linux/macOS 产物 bin/scienceflow_gui
+wails3 package          # 生成安装包（Windows NSIS，需安装 makensis）
 ```
 
-`wails3 build` 会依次完成：前端依赖安装 → TypeScript 绑定生成 → 前端构建（`frontend/dist`）→ 图标/版本资源（`build/config.yml` 的 `info` 段）→ Go 编译（`-tags production -H windowsgui`）。
+`wails3 build` 会依次完成：前端依赖安装 → TypeScript 绑定生成 → 前端构建（`frontend/dist`）→ 图标/版本资源（`build/config.yml` 的 `info` 段）→ Go 编译（`-tags production`）。桌面版在 Linux 上编译需要 GTK4/WebKitGTK 开发库；只需服务端 HTTP 模式时用下面的 `build:server` 并设置 `CGO_ENABLED=0`。
 
 #### 仅构建前端 dist（可选，无需 Wails CLI）
 
@@ -320,7 +315,7 @@ wails3 package          # 生成 NSIS 安装包（需安装 makensis）
 ```bash
 cd web_app/frontend
 npm ci                 # 或 npm install
-npm run build:dist     # → frontend/dist
+npm run build          # → frontend/dist
 ```
 
 已安装 Wails CLI 时，也可从 `web_app/` 目录使用等价入口：
@@ -344,16 +339,16 @@ scienceflow-gui/
 `app_config.yaml`：
 
 ```yaml
-gateway: http://127.0.0.1:52001   # 必须与网关 config.json 的 server.port 一致
+gateway: http://127.0.0.1:20001   # 必须与网关 config.json 的 server.port 一致
 ```
 
-- 未找到配置文件时使用内置默认 `http://127.0.0.1:52001`，也可在应用内设置或登录页的「网关」栏运行时修改；
+- 未找到配置文件时代码内置默认 `http://127.0.0.1:8080`，也可在应用内设置或登录页的「网关」栏运行时修改；
 - `themes/backgrounds/` 目录在首次运行时自动创建，放入 PNG/JPG/WebP 等图片即可在「设置 → 背景图片」中选择；未放置时使用内置默认背景；
 - 登录账号与网关 `AUTH.yaml` 一致（如示例 `admin / admin123`）。
 
 ### 4. 验证
 
-1. 启动网关，`curl http://127.0.0.1:52001/healthz` 返回 `ok`；
+1. 启动网关，`curl http://127.0.0.1:20001/healthz` 返回 `ok`；
 2. 启动桌面应用，登录后打开「设置 → 测试连接」：仅探测网关连通性，顶栏状态指示同步显示 `已连接`；
 3. 在对话面板发送消息，网关拉起智能体后，Agent Map、执行轨迹与「日志」页签将实时回放运行过程。
 
@@ -362,47 +357,48 @@ gateway: http://127.0.0.1:52001   # 必须与网关 config.json 的 server.port 
 同一份源码可构建为**纯 HTTP 服务**（无 GUI / WebView 依赖），部署在服务器上供浏览器远程访问：
 
 ```bash
-# 一键：生产构建 + 启动（开发机验证用）
 cd web_app
-wails3 task serve
 
-# 仅构建（产物 bin/scienceflow_gui-server.exe）
-wails3 task build:server
+# 生产构建（产物 bin/scienceflow_gui-server，Windows 为 .exe）
+# Linux 上必须 CGO_ENABLED=0，否则 Wails 会尝试链接 GTK4/WebKitGTK
+CGO_ENABLED=0 wails3 task build:server
 
-# Linux 交叉编译（推荐：先自动构建前端 + bindings，再产出 linux/amd64 二进制）
-# 产物 bin/scienceflow_gui-server-linux-amd64；如需 arm64 追加 LINUX_ARCH=arm64
-wails3 task build:server:linux
+# 开发模式构建并直接运行
+CGO_ENABLED=0 wails3 task run:server
 
-# 手动等价流程（两步都必须执行——前端 dist 是 go:embed 打进去的，
-# 直接 go build 会嵌入过期的 frontend/dist）
-cd frontend && npm run build:dist && cd ..
-GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags server,production -trimpath -buildvcs=false -ldflags="-w -s" -o bin/scienceflow_gui-server-linux-amd64 .
+# Linux 交叉编译（在任意平台执行；输出名仍为 bin/scienceflow_gui-server）
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 wails3 task build:server
+
+# 可选：DEV=true / OBFUSCATED=true / EXTRA_TAGS=...
+wails3 task build:server DEV=true
+
+# 手动等价流程（两步都必须执行——前端 dist 是 go:embed 打进去的）
+cd frontend && npm run build && cd ..
+CGO_ENABLED=0 go build -tags server,production -trimpath -buildvcs=false -ldflags="-w -s" -o bin/scienceflow_gui-server .
 ```
 
 服务器部署布局：
 
 ```text
 scienceflow-web/
-├── scienceflow_gui-server-linux-amd64   # server 模式二进制
-├── app_config.yaml               # 网关地址 + 网页服务监听地址
+├── scienceflow_gui-server        # server 模式二进制（Windows 为 scienceflow_gui-server.exe）
+├── app_config.yaml               # 网关地址
 └── themes/backgrounds/           # 可选：背景图
 ```
 
-`app_config.yaml` 中新增可选的 `server` 段（缺省 `0.0.0.0:8080`，也可用环境变量 `WAILS_SERVER_HOST` / `WAILS_SERVER_PORT` 覆盖）：
+`app_config.yaml` 目前仅解析 `gateway` 字段（查找顺序：二进制同目录 → 工作目录）：
 
 ```yaml
-gateway: http://127.0.0.1:52001
-server:
-  host: 0.0.0.0
-  port: 8080
+gateway: http://127.0.0.1:20001
 ```
 
+- 服务监听地址由环境变量控制：`WAILS_SERVER_HOST`（默认 `localhost`）、`WAILS_SERVER_PORT`（默认 `8080`）；容器或对外部署时设置 `WAILS_SERVER_HOST=0.0.0.0`。Docker 镜像默认已设为 `0.0.0.0`；
+- 启动日志会打印生效的监听地址与网关地址，例如：`ScienceFlow server listening on http://0.0.0.0:8080 | gateway: http://127.0.0.1:20001`；
 - 启动后浏览器访问 `http://<服务器IP>:8080/`，登录账号仍为网关 `AUTH.yaml` 账号；
-- **网关地址由服务端解析**（`app_config.yaml` 的 `gateway`，查找顺序：二进制同目录 → 工作目录），浏览器不直接访问网关；启动日志会打印生效配置，例如 `ScienceFlow (server): gateway=http://127.0.0.1:52001 server(config)=0.0.0.0:8080`；
 - 浏览器内的所有调用（网关代理、文件、SSE 日志流）均由服务端进程完成，客户端无需安装任何组件；多用户可同时访问（各自独立登录/会话）；
-- 本机资源统计：Windows 用系统计数器、Linux 用 `/proc/stat`、`/proc/meminfo` 与根分区 `statfs` 采集（CPU/内存/磁盘实时展示）；其他平台显示为 0（不采集），任务与日志链路不受影响；
-- **安全提示**：默认监听所有网卡，请置于内网并配合防火墙/反向代理（HTTPS + 认证）；数据访问控制由网关登录完成；
-- 容器化（可选）：`wails3 task build:docker` / `wails3 task run:docker`（脚手架内置，容器内默认端口 8080）；
+- 本机资源统计目前仅 Windows 通过系统 API 采集（CPU/内存/磁盘）；其他平台返回 0，任务与日志链路不受影响；
+- **安全提示**：对外监听前请置于内网并配合防火墙/反向代理（HTTPS + 认证），**务必修改默认 `AUTH.yaml` 口令**；
+- 容器化（可选）：`wails3 task build:docker` / `wails3 task run:docker`（默认使用 `build/docker/Dockerfile.server`，容器内端口 8080）；
 - 若日志出现 `... got HTML response from <地址> ...`：说明该地址返回的是网页而非日志网关（多为 `app_config.yaml` 缺失或指向了别的 Web 服务），请修正 `gateway`，或直接在登录页「网关」栏修改。
 
 ---
@@ -413,16 +409,17 @@ server:
 # 1) 安装智能体
 python -m pip install --pre scienceflow
 
-# 2) 构建并启动网关（-yes：无人值守，自动校验/更新 scienceflow，使用 config.json 端口 52001）
+# 2) 构建并启动网关（-yes：无人值守，自动校验/更新 scienceflow，使用 config.json 端口 20001）
 cd log_gateway_server
 go build -o scienceflow_lgw .
 ./scienceflow_lgw -config config.json -yes &
-curl http://127.0.0.1:52001/healthz
+curl http://127.0.0.1:20001/healthz
 
 # 3) 构建桌面应用并部署
 cd ../web_app
 wails3 build
-mkdir -p dist && cp bin/scienceflow_gui.exe dist/
+# Windows 产物为 bin/scienceflow_gui.exe，Linux/macOS 为 bin/scienceflow_gui
+mkdir -p dist && cp bin/scienceflow_gui.exe dist/   # 非 Windows 请替换为实际二进制名
 cp app_config.yaml dist/
 # 将 dist/ 拷贝到目标机器运行（Windows 需 WebView2 Runtime）
 ```
@@ -436,10 +433,10 @@ cp app_config.yaml dist/
 ├── log_gateway_server/        # 网关服务（Go）
 │   ├── main.go                # 入口：config / registry / hub / tailer / server 装配
 │   ├── internal/              # auth / session / agent / tailer / server / hub ...
-│   ├── config.json            # 示例配置（端口 52001）
+│   ├── config.json            # 示例配置（端口 20001）
 │   └── AUTH.yaml              # 示例账号
 ├── web_app/                   # 桌面应用（Wails v3）
-│   ├── main.go / app.go / gateway.go / proxy.go / themes.go ...
+│   ├── main.go / app.go / gateway.go / proxy.go / themes.go / sysstats*.go ...
 │   ├── build/                 # Wails 构建脚手架（Taskfile、图标、info.json）
 │   ├── frontend/              # React + Vite 前端（src/、bindings/）
 │   ├── app_config.yaml        # 网关地址

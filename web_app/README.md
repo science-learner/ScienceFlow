@@ -10,6 +10,8 @@ ScienceFlow 桌面应用 (Wails v3)
 │   ├── proxy.go   通用 HTTP 代理 → 转发到日志网关（默认 http://127.0.0.1:8080）
 │   ├── gateway.go 日志网关接入 → login/sources/sessions/read_cached_content + SSE 桥接
 │   ├── events.go  emitEvent() → 经 app.Event.Emit 推送事件到前端
+│   ├── sysstats*.go SystemStats 采集（Windows 用系统 API，其他平台返回 0）
+│   ├── server_banner*.go server 模式启动日志（打印监听地址与网关地址）
 │   └── app.go     ServiceStartup/ServiceShutdown、gateway URL 运行时配置
 └── frontend/      React + Vite 前端（原 web_app）
     ├── src/api/client.ts   通过 bindings 调用 Go（不再直接 fetch）
@@ -23,7 +25,7 @@ ScienceFlow 桌面应用 (Wails v3)
 
 ## 日志网关（log_gateway_server）接入
 
-对接 `log_gateway_server`（默认 `http://127.0.0.1:8080`），见 `log_gateway_server/docs/gateway_server_dev.md`：
+对接 `log_gateway_server`（`app_config.yaml` 的 `gateway`，仓库示例为 `http://127.0.0.1:20001`；缺省回退 `http://127.0.0.1:8080`），见 `log_gateway_server/README.md`：
 
 - **鉴权**：Go `GatewayLogin` → `POST /login`，返回 token 与用户可见源。
 - **多端会话**：Go `GatewayCreateSession` / `GatewayUpdateSessionSources` / `GatewayDeleteSession` → `/sessions*`，每个前端连接一个 session，互不影响。
@@ -36,10 +38,10 @@ ScienceFlow 桌面应用 (Wails v3)
 `app_config.yaml`（与可执行文件同目录，其次当前工作目录）：
 
 ```yaml
-gateway: http://127.0.0.1:8080
+gateway: http://127.0.0.1:20001
 ```
 
-找不到时代码内置默认 `http://127.0.0.1:8080`。运行时也可通过前端设置里的「日志网关」调用 `SetGatewayURL` 修改。
+目前仅解析 `gateway` 字段；找不到或未填写时代码内置默认 `http://127.0.0.1:8080`。运行时也可通过前端设置里的「日志网关」调用 `SetGatewayURL` 修改。
 
 ## 开发
 
@@ -51,17 +53,36 @@ wails3 dev
 
 ## 构建
 
+桌面版：
+
 ```powershell
 wails3 build
 ```
 
-产物位于 `bin/scienceflow_gui.exe`；打包安装器（NSIS）用 `wails3 package`。发布时把 `app_config.yaml` 与可执行文件放在同一目录即可覆盖默认网关地址。
+产物位于 `bin/scienceflow_gui.exe`（Windows）或 `bin/scienceflow_gui`（Linux/macOS）；打包安装器（Windows NSIS）用 `wails3 package`。桌面版在 Linux 上编译需要 GTK4/WebKitGTK 开发库。
+
+server 模式（纯 HTTP 服务，无 GUI/WebView 依赖，供浏览器访问）：
+
+```bash
+# Linux 上必须 CGO_ENABLED=0 避免链接 GTK4/WebKitGTK
+CGO_ENABLED=0 wails3 task build:server          # 产物 bin/scienceflow_gui-server（Windows 为 .exe）
+CGO_ENABLED=0 wails3 task run:server            # 开发构建并直接运行
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 wails3 task build:server   # 交叉编译
+wails3 task build:docker                        # 构建 Docker 镜像（build/docker/Dockerfile.server）
+```
+
+- 监听地址由 `WAILS_SERVER_HOST`（默认 `localhost`）和 `WAILS_SERVER_PORT`（默认 `8080`）控制；注意仓库网关示例也使用 `20001`，同机部署时避免端口冲突。
+- 启动会打印一行日志，例如：`ScienceFlow server listening on http://0.0.0.0:8080 | gateway: http://127.0.0.1:20001`。
+- server 模式下前端静态资源已通过 `go:embed` 打进二进制，部署时只需可执行文件与 `app_config.yaml`（可选 `themes/backgrounds/`）。
+- `build:server` 支持 `DEV=true`、`OBFUSCATED=true`（需 `garble`）、`EXTRA_TAGS=...`。发布时把 `app_config.yaml` 与可执行文件放在同一目录即可覆盖默认网关地址。
 
 ## 目录结构
 
 ```
 web_app/
 ├── main.go / app.go / proxy.go / gateway.go / events.go   # Go 后端
+├── sysstats.go / sysstats_windows.go / sysstats_other.go  # 本机资源统计
+├── server_banner.go / server_banner_other.go              # server 模式启动日志
 ├── go.mod / go.sum
 ├── Taskfile.yml                              # wails3 构建入口（build/package/dev）
 ├── build/                                    # v3 构建资源（Taskfile 分平台、图标、info.json）
@@ -73,5 +94,4 @@ web_app/
 
 ## 遗留注意事项
 
-- `frontend/public/.env` 仍含真实 DeepSeek API Key，会在构建时被打进 `dist`，需改为运行时注入或后端下发。
 - 报告中的图片走 `/api/workspace/file/raw`，桌面端尚无对应代理（见 `ReportViewer.resolveImageSrc`），为已知待办。
