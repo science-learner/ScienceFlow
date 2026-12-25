@@ -224,9 +224,7 @@ export function GetGatewayURL(): $CancellablePromise<string> {
 }
 
 /**
- * GetSystemStats returns live resource usage of the local machine. Windows
- * collects real counters (sysstats_windows.go); other platforms return zeroed
- * values (sysstats_other.go) so server-mode deployments still build and run.
+ * GetSystemStats returns zeroed values on non-Windows platforms.
  */
 export function GetSystemStats(): $CancellablePromise<$models.SystemStats> {
     return $Call.ByID(549671605).then(($result: any) => {

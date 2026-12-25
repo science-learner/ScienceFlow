@@ -129,7 +129,8 @@ func readDisk(path string) (used, total uint64, percent float64) {
 	return used, total, percent
 }
 
-func platformSystemStats() (SystemStats, error) {
+// GetSystemStats returns live resource usage of the local machine.
+func (a *App) GetSystemStats() (SystemStats, error) {
 	stats := SystemStats{}
 	stats.CPUPercent = cpuPercentSince()
 	stats.MemoryUsedBytes, stats.MemoryTotalBytes, stats.MemoryPercent = readMemory()
