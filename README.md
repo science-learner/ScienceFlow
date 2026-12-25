@@ -458,6 +458,7 @@ cd frontend && npm run typecheck        # 前端类型检查
 
 ## 相关文档
 
+- [doc/user_manual.md](doc/user_manual.md)：**用户手册**（Python 环境准备、预编译包部署、地址/端口/账号管理、应用操作指南）；
 - [log_gateway_server/README.md](log_gateway_server/README.md)：网关完整配置、鉴权与会话模型、SSE 消息格式、agent 调度与 `/models` registry 对接；
 - [web_app/README.md](web_app/README.md)：桌面端架构与实现细节；
 - ScienceFlow 框架源码与论文：<https://arxiv.org/abs/2608.14354>。
