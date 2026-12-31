@@ -110,7 +110,19 @@ func (a *App) GatewayFetchMonitor(token string, sessionID string) (GatewayMonito
 // GET /sessions/{id}/files. Used for on-demand full-tree calibration (e.g.
 // after an overflow event).
 func (a *App) GatewayFetchFiles(token string, sessionID string) (FileTreeResponse, error) {
-	endpoint := a.gatewayURL + "/sessions/" + url.PathEscape(sessionID) + "/files"
+	path := "/sessions/" + url.PathEscape(sessionID) + "/files"
+	return a.fetchFileTree(token, path)
+}
+
+// GatewayFetchDraftFiles fetches the staged file tree of a draft staging area
+// via GET /api/workspace/draft/files. Drafts exist before a session is
+// created; the tree is empty until files are uploaded.
+func (a *App) GatewayFetchDraftFiles(token string, draftID string) (FileTreeResponse, error) {
+	return a.fetchFileTree(token, "/api/workspace/draft/files?draft_id="+url.QueryEscape(draftID))
+}
+
+func (a *App) fetchFileTree(token string, path string) (FileTreeResponse, error) {
+	endpoint := a.gatewayURL + path
 
 	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
 	if err != nil {
@@ -139,7 +151,7 @@ func (a *App) GatewayFetchFiles(token string, sessionID string) (FileTreeRespons
 		return FileTreeResponse{}, err
 	}
 	if !isJSONOrEmpty(raw) {
-		return FileTreeResponse{}, a.nonJSONResponseError(http.MethodGet, "/sessions/"+url.PathEscape(sessionID)+"/files", raw)
+		return FileTreeResponse{}, a.nonJSONResponseError(http.MethodGet, path, raw)
 	}
 
 	var result FileTreeResponse

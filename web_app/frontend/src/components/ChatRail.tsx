@@ -226,15 +226,18 @@ export function ChatRail() {
 
   const handleUploadRequest: UploadProps['customRequest'] = async (options) => {
     const { file, onSuccess, onError } = options;
-    const { token, sessionId } = useGatewayStore.getState();
-    if (!token || !sessionId) {
+    const { token, sessionId, draftId } = useGatewayStore.getState();
+    if (!token || (!sessionId && !draftId)) {
       onError?.(new Error('No gateway session'));
       return;
     }
     setDatasetUploadProgress(true);
     setDatasetUploadLabel(t.chatRail.uploading);
     try {
-      const result = await workspaceUploadFiles(token, sessionId, '', [file as File]);
+      // No session yet (new-session draft): uploads land in the draft staging
+      // area (draftId) and move into the workspace once the session is created.
+      const result = await workspaceUploadFiles(token, sessionId, '', [file as File], draftId);
+      if (!sessionId) void useGatewayStore.getState().refetchFileTree();
       setDatasetStatus(`${result.uploaded?.length || 1} file(s) uploaded`);
       setDatasetUploadLabel(t.chatRail.complete);
       setDatasetUploadPercent('100%');
@@ -251,12 +254,13 @@ export function ChatRail() {
   const handleFolderChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
-    const { token, sessionId } = useGatewayStore.getState();
-    if (!token || !sessionId) return;
+    const { token, sessionId, draftId } = useGatewayStore.getState();
+    if (!token || (!sessionId && !draftId)) return;
     setDatasetUploadProgress(true);
     setDatasetUploadLabel(t.chatRail.uploadingFolder);
     try {
-      const result = await workspaceUploadFiles(token, sessionId, '', files);
+      const result = await workspaceUploadFiles(token, sessionId, '', files, draftId);
+      if (!sessionId) void useGatewayStore.getState().refetchFileTree();
       setDatasetStatus(`${result.uploaded?.length || files.length} file(s) uploaded`);
       setDatasetUploadLabel(t.chatRail.complete);
       setDatasetUploadPercent('100%');

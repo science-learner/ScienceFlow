@@ -10,6 +10,8 @@ import {
   gatewayStartStream,
   gatewayStopStream,
   gatewayFetchFiles,
+  gatewayFetchDraftFiles,
+  gatewayDeleteDraft,
   gatewayTestConnection,
   isGatewaySessionGone,
   type GatewayHealth,
@@ -49,6 +51,11 @@ interface GatewayState {
   password: string;
   token: string;
   sessionId: string;
+  // Random id of the staging area holding uploads made in a new-session draft
+  // (empty outside drafts). Files uploaded while sessionId is empty go to the
+  // gateway's draft staging area for this id; creating the session moves them
+  // into the new session workspace, abandoning the draft deletes them.
+  draftId: string;
   sources: GatewaySourceInfo[];
   subscribedSources: string[];
   sessionList: GatewaySession[];
@@ -97,6 +104,21 @@ interface GatewayState {
 
 const EMPTY_PARSED_LOG = { format: 'v2' as const, runs: [], toolCalls: [], raw: '' };
 
+// newDraftId returns a random draft staging id ("draft-" + 16 hex chars).
+function newDraftId(): string {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return 'draft-' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// dropDraft best-effort discards a draft's staging area on the gateway; the
+// result is ignored because cleanup is housekeeping (the gateway also prunes
+// abandoned staging areas on startup).
+function dropDraft(token: string, draftId: string): void {
+  if (!token || !draftId) return;
+  gatewayDeleteDraft(token, draftId).catch(() => {});
+}
+
 export const useGatewayStore = create<GatewayState>((set, get) => ({
   status: 'idle',
   lastError: '',
@@ -105,6 +127,7 @@ export const useGatewayStore = create<GatewayState>((set, get) => ({
   password: '',
   token: '',
   sessionId: '',
+  draftId: '',
   sources: [],
   subscribedSources: [],
   sessionList: [],
@@ -121,7 +144,7 @@ export const useGatewayStore = create<GatewayState>((set, get) => ({
   fileTreeError: '',
 
   connect: async (userName, password) => {
-    set({ status: 'connecting', lastError: '', userName, password, lines: [], rawBuffer: '', parsedLog: EMPTY_PARSED_LOG });
+    set({ status: 'connecting', lastError: '', userName, password, lines: [], rawBuffer: '', parsedLog: EMPTY_PARSED_LOG, draftId: '' });
     try {
       localStorage.setItem('scienceflow.gwUser', userName);
       localStorage.setItem('scienceflow.gwPass', password);
@@ -143,6 +166,7 @@ export const useGatewayStore = create<GatewayState>((set, get) => ({
         sources,
         subscribedSources: session.sources || allNames,
         sessionId: session.session_id,
+        draftId: '',
         sessionList: existing ? listed.sessions || [] : [session],
         lastError: '',
       });
@@ -152,11 +176,18 @@ export const useGatewayStore = create<GatewayState>((set, get) => ({
   },
 
   disconnect: async () => {
-    const { token, sessionId } = get();
+    const { token, sessionId, draftId } = get();
     gatewayStopStream();
     if (token && sessionId) {
       try {
         await gatewayDeleteSession(token, sessionId);
+      } catch {
+        /* ignore */
+      }
+    }
+    if (token && draftId) {
+      try {
+        await gatewayDeleteDraft(token, draftId);
       } catch {
         /* ignore */
       }
@@ -167,6 +198,7 @@ export const useGatewayStore = create<GatewayState>((set, get) => ({
       user: '',
       token: '',
       sessionId: '',
+      draftId: '',
       sources: [],
       subscribedSources: [],
     });
@@ -218,6 +250,7 @@ export const useGatewayStore = create<GatewayState>((set, get) => ({
         status: 'connecting',
         lastError: '',
         sessionId: session.session_id,
+        draftId: '',
         subscribedSources: session.sources || sources.map((s) => s.name),
         sessionList: list.length ? list : [session],
         lines: [],
@@ -271,9 +304,12 @@ export const useGatewayStore = create<GatewayState>((set, get) => ({
   },
 
   prepareNewSession: () => {
+    const { token, draftId } = get();
+    if (token && draftId) dropDraft(token, draftId);
     gatewayStopStream();
     set({
       sessionId: '',
+      draftId: newDraftId(),
       subscribedSources: [],
       lines: [],
       rawBuffer: '',
@@ -289,14 +325,17 @@ export const useGatewayStore = create<GatewayState>((set, get) => ({
   },
 
   createSession: async () => {
-    const { token, sources } = get();
+    const { token, sources, draftId } = get();
     if (!token) return null;
     try {
-      const session = await gatewayCreateSession(token, sources.map((s) => s.name));
+      const session = await gatewayCreateSession(token, sources.map((s) => s.name), draftId);
       gatewayStopStream();
       gatewayStartStream(session.session_id);
       set((state) => ({
         sessionId: session.session_id,
+        // Staged draft uploads were moved into the new session workspace by
+        // the gateway; the draft no longer exists.
+        draftId: '',
         subscribedSources: session.sources || sources.map((s) => s.name),
         sessionList: [session, ...state.sessionList.filter((item) => item.session_id !== session.session_id)],
         lines: [],
@@ -339,7 +378,7 @@ export const useGatewayStore = create<GatewayState>((set, get) => ({
   },
 
   switchSession: async (id) => {
-    const { token, sessionId: current } = get();
+    const { token, sessionId: current, draftId } = get();
     if (!token || !id) return null;
     if (id === current) return null;
     try {
@@ -348,11 +387,15 @@ export const useGatewayStore = create<GatewayState>((set, get) => ({
         SWITCH_SESSION_TIMEOUT_MS,
         'Session switch timed out',
       );
+      // Leaving a draft: discard its staging area — staged uploads belong to
+      // the abandoned draft, never to another session.
+      if (draftId) dropDraft(token, draftId);
       // Stop current stream, rebuild SSE for the new session.
       gatewayStopStream();
       gatewayStartStream(id);
       set({
         sessionId: id,
+        draftId: '',
         subscribedSources: session.sources || [],
         lines: [],
         rawBuffer: '',
@@ -465,10 +508,12 @@ export const useGatewayStore = create<GatewayState>((set, get) => ({
   },
 
   refetchFileTree: async () => {
-    const { token, sessionId } = get();
-    if (!token || !sessionId) return;
+    const { token, sessionId, draftId } = get();
+    if (!token || (!sessionId && !draftId)) return;
     try {
-      const res = await gatewayFetchFiles(token, sessionId);
+      const res = sessionId
+        ? await gatewayFetchFiles(token, sessionId)
+        : await gatewayFetchDraftFiles(token, draftId);
       get().applyFileTree(res.root || '', res.tree || []);
     } catch (e) {
       set({ fileTreeError: e instanceof Error ? e.message : String(e) });

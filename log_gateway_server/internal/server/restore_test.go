@@ -13,6 +13,7 @@ import (
 	"log_gateway_server/internal/agent"
 	"log_gateway_server/internal/auth"
 	"log_gateway_server/internal/config"
+	"log_gateway_server/internal/filewatch"
 	"log_gateway_server/internal/hub"
 	"log_gateway_server/internal/session"
 )
@@ -37,7 +38,14 @@ func newRestoreTestEnv(t *testing.T, root string) (*usersTestEnv, string) {
 		func() []string { return []string{"agent-logs"} },
 		func(string) string { return "" },
 		func(string) []string { return nil },
-		runner, nil, config.WorkspaceConfig{},
+		runner, filewatch.New(time.Second), config.WorkspaceConfig{
+			UploadMaxBytes:  32 << 20,
+			ArchiveMaxBytes: 32 << 20,
+			ExtractMaxFiles: 1000,
+			ExtractMaxBytes: 32 << 20,
+			ZipMaxEntries:   1000,
+			ZipMaxBytes:     32 << 20,
+		},
 	)
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)

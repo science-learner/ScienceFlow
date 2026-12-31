@@ -196,10 +196,22 @@ func (a *App) UploadDatasetFolder(files []UploadedFile, sessionID string, token 
 //   GET  /api/workspace/directory/download
 // All use session_id + gateway token authentication.
 
+// setWorkspaceScope addresses a workspace request at either an existing
+// session workspace (sessionID) or a draft staging area (draftID). A non-empty
+// draftID wins: drafts have no session yet.
+func setWorkspaceScope(params url.Values, sessionID, draftID string) {
+	if draftID != "" {
+		params.Set("draft_id", draftID)
+	} else {
+		params.Set("session_id", sessionID)
+	}
+}
+
 // WorkspaceDownload downloads a single file or a directory (as zip) from the
 // gateway. If isDir is true, uses /api/workspace/directory/download; otherwise
 // /api/workspace/file/download. The response is base64-encoded binary.
-func (a *App) WorkspaceDownload(token string, sessionID string, path string, isDir bool) (FilePayload, error) {
+// draftID (empty for existing sessions) addresses a draft staging area.
+func (a *App) WorkspaceDownload(token string, sessionID string, draftID string, path string, isDir bool) (FilePayload, error) {
 	var endpoint string
 	if isDir {
 		endpoint = a.gatewayURL + "/api/workspace/directory/download"
@@ -207,7 +219,7 @@ func (a *App) WorkspaceDownload(token string, sessionID string, path string, isD
 		endpoint = a.gatewayURL + "/api/workspace/file/download"
 	}
 	params := url.Values{}
-	params.Set("session_id", sessionID)
+	setWorkspaceScope(params, sessionID, draftID)
 	params.Set("path", path)
 	endpoint += "?" + params.Encode()
 
@@ -257,7 +269,8 @@ func (a *App) WorkspaceDownload(token string, sessionID string, path string, isD
 // WorkspaceUploadFiles uploads one or more files to a target directory in the
 // workspace via multipart form-data. targetDir is a workspace-root-relative
 // path (empty = root). Files' Filename may contain sub-path separators.
-func (a *App) WorkspaceUploadFiles(token string, sessionID string, targetDir string, files []UploadedFile) (WorkspaceUploadResult, error) {
+// draftID (empty for existing sessions) addresses a draft staging area.
+func (a *App) WorkspaceUploadFiles(token string, sessionID string, draftID string, targetDir string, files []UploadedFile) (WorkspaceUploadResult, error) {
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
 	for _, f := range files {
@@ -279,7 +292,7 @@ func (a *App) WorkspaceUploadFiles(token string, sessionID string, targetDir str
 
 	endpoint := a.gatewayURL + "/api/workspace/file/upload"
 	params := url.Values{}
-	params.Set("session_id", sessionID)
+	setWorkspaceScope(params, sessionID, draftID)
 	if targetDir != "" {
 		params.Set("path", targetDir)
 	}
@@ -313,7 +326,8 @@ func (a *App) WorkspaceUploadFiles(token string, sessionID string, targetDir str
 
 // WorkspaceUploadZip uploads a zip archive and extracts it to a target directory.
 // The zipData is base64-encoded. targetDir is a workspace-root-relative path.
-func (a *App) WorkspaceUploadZip(token string, sessionID string, targetDir string, zipData string) (WorkspaceDirUploadResult, error) {
+// draftID (empty for existing sessions) addresses a draft staging area.
+func (a *App) WorkspaceUploadZip(token string, sessionID string, draftID string, targetDir string, zipData string) (WorkspaceDirUploadResult, error) {
 	data, err := base64.StdEncoding.DecodeString(zipData)
 	if err != nil {
 		return WorkspaceDirUploadResult{}, err
@@ -321,7 +335,7 @@ func (a *App) WorkspaceUploadZip(token string, sessionID string, targetDir strin
 
 	endpoint := a.gatewayURL + "/api/workspace/directory/upload"
 	params := url.Values{}
-	params.Set("session_id", sessionID)
+	setWorkspaceScope(params, sessionID, draftID)
 	if targetDir != "" {
 		params.Set("path", targetDir)
 	}
@@ -351,6 +365,34 @@ func (a *App) WorkspaceUploadZip(token string, sessionID string, targetDir strin
 		return WorkspaceDirUploadResult{}, err
 	}
 	return result, nil
+}
+
+// WorkspaceDeleteDraft discards a draft staging area
+// (DELETE /api/workspace/draft). Used when the user starts another new
+// session or switches away before formally creating the draft's session.
+func (a *App) WorkspaceDeleteDraft(token string, draftID string) error {
+	params := url.Values{}
+	params.Set("draft_id", draftID)
+	endpoint := a.gatewayURL + "/api/workspace/draft?" + params.Encode()
+
+	req, err := http.NewRequest(http.MethodDelete, endpoint, nil)
+	if err != nil {
+		return err
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+
+	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		raw, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("delete draft failed: %d %s", resp.StatusCode, string(raw))
+	}
+	return nil
 }
 
 func (a *App) uploadFiles(field string, files []UploadedFile, sessionID string, token string) (UploadResult, error) {

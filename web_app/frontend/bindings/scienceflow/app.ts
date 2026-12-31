@@ -59,9 +59,12 @@ export function GatewayCreateModel(token: string, req: $models.GatewayModelCreat
 
 /**
  * GatewayCreateSession creates a subscription session for the token's user.
+ * A non-empty draftID marks the session as formalized from a new-session
+ * draft: the gateway moves that draft's staged uploads into the new session
+ * workspace before returning.
  */
-export function GatewayCreateSession(token: string, sources: string[]): $CancellablePromise<$models.GatewaySession> {
-    return $Call.ByID(2909320531, token, sources).then(($result: any) => {
+export function GatewayCreateSession(token: string, sources: string[], draftID: string): $CancellablePromise<$models.GatewaySession> {
+    return $Call.ByID(2909320531, token, sources, draftID).then(($result: any) => {
         return $$createType2($result);
     });
 }
@@ -75,6 +78,17 @@ export function GatewayDeleteModel(token: string, modelID: string): $Cancellable
  */
 export function GatewayDeleteSession(token: string, sessionID: string): $CancellablePromise<void> {
     return $Call.ByID(4067723466, token, sessionID);
+}
+
+/**
+ * GatewayFetchDraftFiles fetches the staged file tree of a draft staging area
+ * via GET /api/workspace/draft/files. Drafts exist before a session is
+ * created; the tree is empty until files are uploaded.
+ */
+export function GatewayFetchDraftFiles(token: string, draftID: string): $CancellablePromise<$models.FileTreeResponse> {
+    return $Call.ByID(3948271597, token, draftID).then(($result: any) => {
+        return $$createType4($result);
+    });
 }
 
 /**
@@ -224,7 +238,7 @@ export function GetGatewayURL(): $CancellablePromise<string> {
 }
 
 /**
- * GetSystemStats returns zeroed values on non-Windows platforms.
+ * GetSystemStats returns live resource usage of the local machine.
  */
 export function GetSystemStats(): $CancellablePromise<$models.SystemStats> {
     return $Call.ByID(549671605).then(($result: any) => {
@@ -288,12 +302,22 @@ export function UploadDatasetFolder(files: $models.UploadedFile[], sessionID: st
 }
 
 /**
+ * WorkspaceDeleteDraft discards a draft staging area
+ * (DELETE /api/workspace/draft). Used when the user starts another new
+ * session or switches away before formally creating the draft's session.
+ */
+export function WorkspaceDeleteDraft(token: string, draftID: string): $CancellablePromise<void> {
+    return $Call.ByID(944094768, token, draftID);
+}
+
+/**
  * WorkspaceDownload downloads a single file or a directory (as zip) from the
  * gateway. If isDir is true, uses /api/workspace/directory/download; otherwise
  * /api/workspace/file/download. The response is base64-encoded binary.
+ * draftID (empty for existing sessions) addresses a draft staging area.
  */
-export function WorkspaceDownload(token: string, sessionID: string, path: string, isDir: boolean): $CancellablePromise<$models.FilePayload> {
-    return $Call.ByID(852292342, token, sessionID, path, isDir).then(($result: any) => {
+export function WorkspaceDownload(token: string, sessionID: string, draftID: string, path: string, isDir: boolean): $CancellablePromise<$models.FilePayload> {
+    return $Call.ByID(852292342, token, sessionID, draftID, path, isDir).then(($result: any) => {
         return $$createType0($result);
     });
 }
@@ -302,9 +326,10 @@ export function WorkspaceDownload(token: string, sessionID: string, path: string
  * WorkspaceUploadFiles uploads one or more files to a target directory in the
  * workspace via multipart form-data. targetDir is a workspace-root-relative
  * path (empty = root). Files' Filename may contain sub-path separators.
+ * draftID (empty for existing sessions) addresses a draft staging area.
  */
-export function WorkspaceUploadFiles(token: string, sessionID: string, targetDir: string, files: $models.UploadedFile[]): $CancellablePromise<$models.WorkspaceUploadResult> {
-    return $Call.ByID(1118024202, token, sessionID, targetDir, files).then(($result: any) => {
+export function WorkspaceUploadFiles(token: string, sessionID: string, draftID: string, targetDir: string, files: $models.UploadedFile[]): $CancellablePromise<$models.WorkspaceUploadResult> {
+    return $Call.ByID(1118024202, token, sessionID, draftID, targetDir, files).then(($result: any) => {
         return $$createType19($result);
     });
 }
@@ -312,9 +337,10 @@ export function WorkspaceUploadFiles(token: string, sessionID: string, targetDir
 /**
  * WorkspaceUploadZip uploads a zip archive and extracts it to a target directory.
  * The zipData is base64-encoded. targetDir is a workspace-root-relative path.
+ * draftID (empty for existing sessions) addresses a draft staging area.
  */
-export function WorkspaceUploadZip(token: string, sessionID: string, targetDir: string, zipData: string): $CancellablePromise<$models.WorkspaceDirUploadResult> {
-    return $Call.ByID(525216978, token, sessionID, targetDir, zipData).then(($result: any) => {
+export function WorkspaceUploadZip(token: string, sessionID: string, draftID: string, targetDir: string, zipData: string): $CancellablePromise<$models.WorkspaceDirUploadResult> {
+    return $Call.ByID(525216978, token, sessionID, draftID, targetDir, zipData).then(($result: any) => {
         return $$createType20($result);
     });
 }
