@@ -37,7 +37,9 @@ func DiscoverSessions(root string) ([]HistoricalSession, error) {
 
 	var out []HistoricalSession
 	for _, ue := range userEntries {
-		if !ue.IsDir() || ue.Name() == "task_logs" {
+		// Hidden directories (e.g. the server's draft staging root
+		// .staging) are never user or session directories.
+		if !ue.IsDir() || ue.Name() == "task_logs" || strings.HasPrefix(ue.Name(), ".") {
 			continue
 		}
 		user := ue.Name()
@@ -46,7 +48,7 @@ func DiscoverSessions(root string) ([]HistoricalSession, error) {
 			continue
 		}
 		for _, se := range sessionEntries {
-			if !se.IsDir() {
+			if !se.IsDir() || strings.HasPrefix(se.Name(), ".") {
 				continue
 			}
 			id := se.Name()

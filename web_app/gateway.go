@@ -424,8 +424,15 @@ func (a *App) GatewaySetModelStages(token string, sessionID string, coderModelID
 }
 
 // GatewayCreateSession creates a subscription session for the token's user.
-func (a *App) GatewayCreateSession(token string, sources []string) (GatewaySession, error) {
-	status, raw, err := a.gatewayDo(http.MethodPost, "/sessions", token, map[string][]string{"sources": sources})
+// A non-empty draftID marks the session as formalized from a new-session
+// draft: the gateway moves that draft's staged uploads into the new session
+// workspace before returning.
+func (a *App) GatewayCreateSession(token string, sources []string, draftID string) (GatewaySession, error) {
+	payload := map[string]any{"sources": sources}
+	if draftID != "" {
+		payload["draft_id"] = draftID
+	}
+	status, raw, err := a.gatewayDo(http.MethodPost, "/sessions", token, payload)
 	if err != nil {
 		return GatewaySession{}, err
 	}

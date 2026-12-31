@@ -1,4 +1,4 @@
-package server
+﻿package server
 
 import (
 	"archive/zip"
@@ -18,17 +18,27 @@ import (
 
 // ---- workspace transfer (upload / download) ----
 
-// transferSession resolves the session workspace for a transfer request:
-// token auth, session existence, ownership, workspace root. Returns the
-// workspace root on success and has already written the HTTP error otherwise.
-func (s *Server) transferSession(w http.ResponseWriter, r *http.Request) (string, bool) {
+// transferWorkspaceRoot resolves the workspace root for a transfer or content
+// request: either a session workspace (session_id) or a draft staging area
+// (draft_id). It authenticates the caller and has already written the HTTP
+// error response when it returns ok=false.
+func (s *Server) transferWorkspaceRoot(w http.ResponseWriter, r *http.Request) (string, bool) {
 	user, ok := s.userFromRequest(w, r)
 	if !ok {
 		return "", false
 	}
-	sessionID := r.URL.Query().Get("session_id")
+	q := r.URL.Query()
+	if draftID := q.Get("draft_id"); draftID != "" {
+		dir, err := s.draftDir(user, draftID)
+		if err != nil {
+			http.Error(w, err.Error(), draftErrorStatus(err))
+			return "", false
+		}
+		return dir, true
+	}
+	sessionID := q.Get("session_id")
 	if sessionID == "" {
-		http.Error(w, "session_id query parameter is required", http.StatusBadRequest)
+		http.Error(w, "session_id or draft_id query parameter is required", http.StatusBadRequest)
 		return "", false
 	}
 	owner := s.sessions.User(sessionID)
@@ -102,7 +112,7 @@ func sanitizeUploadRel(name string) string {
 // Content-Disposition header to preserve subpaths.
 func (s *Server) handleWorkspaceFileUpload(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
-	root, ok := s.transferSession(w, r)
+	root, ok := s.transferWorkspaceRoot(w, r)
 	if !ok {
 		return
 	}
@@ -198,7 +208,7 @@ func transferReadErr(err error) (int, string) {
 // zip-slip protection and pre-validated extraction limits.
 func (s *Server) handleWorkspaceDirUpload(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
-	root, ok := s.transferSession(w, r)
+	root, ok := s.transferWorkspaceRoot(w, r)
 	if !ok {
 		return
 	}
@@ -337,7 +347,7 @@ func (s *Server) handleWorkspaceDirUpload(w http.ResponseWriter, r *http.Request
 // as fallback. Range requests are supported via http.ServeContent.
 func (s *Server) handleWorkspaceFileDownload(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
-	root, ok := s.transferSession(w, r)
+	root, ok := s.transferWorkspaceRoot(w, r)
 	if !ok {
 		return
 	}
@@ -396,7 +406,7 @@ type zipEntry struct {
 // POST /api/workspace/directory/upload into the same root.
 func (s *Server) handleWorkspaceDirDownload(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
-	root, ok := s.transferSession(w, r)
+	root, ok := s.transferWorkspaceRoot(w, r)
 	if !ok {
 		return
 	}

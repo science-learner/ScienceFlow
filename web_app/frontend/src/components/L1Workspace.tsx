@@ -321,18 +321,20 @@ function WorkspaceBrowserView() {
     workspaceTreeCollapsed, setWorkspaceTreeCollapsed,
     l1Tab, chatSessionId,
   } = useAppStore();
-  const { fileNestedTree, fileTreeRoot, fileTreeVersion, fileTreeError, refetchFileTree, status, token, sessionId } = useGatewayStore();
+  const { fileNestedTree, fileTreeRoot, fileTreeVersion, fileTreeError, refetchFileTree, status, token, sessionId, draftId } = useGatewayStore();
   const t = useT();
+  const canAccessWorkspace = !!token && (!!sessionId || !!draftId);
 
   // Fallback for missed SSE tree events: when a session is (re)selected and the
   // tree is still empty, pull the full tree once via REST so the workspace
-  // loads even if the initial `file` event never arrived.
+  // loads even if the initial `file` event never arrived. Drafts have no SSE
+  // file stream, so this is also how staged files show up.
   useEffect(() => {
-    if (!token || !sessionId) return;
+    if (!token || (!sessionId && !draftId)) return;
     if (useGatewayStore.getState().fileTree.length === 0) {
       void useGatewayStore.getState().refetchFileTree();
     }
-  }, [token, sessionId]);
+  }, [token, sessionId, draftId]);
 
   const [content, setContent] = useState('');
   const [contentType, setContentType] = useState('text/plain');
@@ -369,7 +371,12 @@ function WorkspaceBrowserView() {
       setEncoding(cached.encoding);
       return;
     }
-    api.fetchWorkspaceFileContent(selectedWorkspacePath, activeTaskRoot() || undefined, chatSessionId || undefined).then((data: any) => {
+    api.fetchWorkspaceFileContent(
+      selectedWorkspacePath,
+      activeTaskRoot() || undefined,
+      chatSessionId || undefined,
+      chatSessionId ? undefined : draftId || undefined,
+    ).then((data: any) => {
       setContent(data.content || '');
       setContentType(data.content_type || 'text/plain');
       setEncoding(data.encoding || 'utf8');
@@ -379,7 +386,7 @@ function WorkspaceBrowserView() {
         encoding: data.encoding || 'utf8',
       });
     }).catch(() => setContent(t.l1Workspace.unableToLoadFile));
-  }, [selectedWorkspacePath]);
+  }, [selectedWorkspacePath, draftId]);
 
   const fileCount = fileNestedTree?.length || 0;
 
@@ -390,10 +397,10 @@ function WorkspaceBrowserView() {
       let blob: Blob;
       let name = base;
       try {
-        blob = await workspaceDownloadFile(token, sessionId, selectedWorkspacePath);
+        blob = await workspaceDownloadFile(token, sessionId, selectedWorkspacePath, draftId);
       } catch {
         // Path is a directory (or file download rejected) — fall back to zip.
-        blob = await workspaceDownloadDir(token, sessionId, selectedWorkspacePath);
+        blob = await workspaceDownloadDir(token, sessionId, selectedWorkspacePath, draftId);
         name = base + '.zip';
       }
       const url = URL.createObjectURL(blob);
@@ -415,12 +422,12 @@ function WorkspaceBrowserView() {
 
   // Download a file/dir via gateway endpoint
   const handleNodeDownload = useCallback(async (node: FileTreeNode) => {
-    if (!token || !sessionId) return;
+    if (!token || (!sessionId && !draftId)) return;
     const isDir = node.type === 'dir' || node.type === 'symlink';
     try {
       const blob = isDir
-        ? await workspaceDownloadDir(token, sessionId, node.path)
-        : await workspaceDownloadFile(token, sessionId, node.path);
+        ? await workspaceDownloadDir(token, sessionId, node.path, draftId)
+        : await workspaceDownloadFile(token, sessionId, node.path, draftId);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -428,13 +435,13 @@ function WorkspaceBrowserView() {
       a.click();
       URL.revokeObjectURL(url);
     } catch { /* silent */ }
-  }, [token, sessionId]);
+  }, [token, sessionId, draftId]);
 
   // Download entire workspace as zip
   const handleDownloadWorkspace = useCallback(async () => {
-    if (!token || !sessionId) return;
+    if (!token || (!sessionId && !draftId)) return;
     try {
-      const blob = await workspaceDownloadDir(token, sessionId, '');
+      const blob = await workspaceDownloadDir(token, sessionId, '', draftId);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -442,15 +449,17 @@ function WorkspaceBrowserView() {
       a.click();
       URL.revokeObjectURL(url);
     } catch { /* silent */ }
-  }, [token, sessionId]);
+  }, [token, sessionId, draftId]);
 
   // Upload files to a target directory
   const handleUploadTo = useCallback(async (targetDir: string, files: File[]) => {
-    if (!token || !sessionId || files.length === 0) return;
+    if (!token || (!sessionId && !draftId) || files.length === 0) return;
     setUploading(true);
     setUploadMsg(`Uploading ${files.length} file(s)…`);
     try {
-      const result = await workspaceUploadFiles(token, sessionId, targetDir, files);
+      const result = await workspaceUploadFiles(token, sessionId, targetDir, files, draftId);
+      // Draft staging has no SSE file stream — refresh the tree after upload.
+      if (!sessionId) void useGatewayStore.getState().refetchFileTree();
       setUploadMsg(`Uploaded ${result.uploaded?.length || files.length} file(s)`);
       setTimeout(() => setUploadMsg(''), 3000);
     } catch (e: any) {
@@ -459,7 +468,7 @@ function WorkspaceBrowserView() {
     } finally {
       setUploading(false);
     }
-  }, [token, sessionId]);
+  }, [token, sessionId, draftId]);
 
   // Trigger file picker for upload to root
   const handleUploadRootClick = () => {
@@ -517,16 +526,16 @@ function WorkspaceBrowserView() {
             <em data-workspace-tree-count>{fileCount}</em>
           </button>
           <div className="workspace-tree-actions">
-            <button className="workspace-tree-action-btn" type="button" onClick={handleUploadRootClick} title="Upload files to workspace root" disabled={uploading || !sessionId}>
+            <button className="workspace-tree-action-btn" type="button" onClick={handleUploadRootClick} title="Upload files to workspace root" disabled={uploading || !canAccessWorkspace}>
               <Upload size={13} />
             </button>
-            <button className="workspace-tree-action-btn" type="button" onClick={handleUploadFolderClick} title="Upload folder to workspace root" disabled={uploading || !sessionId}>
+            <button className="workspace-tree-action-btn" type="button" onClick={handleUploadFolderClick} title="Upload folder to workspace root" disabled={uploading || !canAccessWorkspace}>
               <FolderUp size={13} />
             </button>
-            <button className="workspace-tree-action-btn" type="button" onClick={() => void refetchFileTree()} title="Refresh workspace files" disabled={!token || !sessionId}>
+            <button className="workspace-tree-action-btn" type="button" onClick={() => void refetchFileTree()} title="Refresh workspace files" disabled={!canAccessWorkspace}>
               <RefreshCw size={13} />
             </button>
-            <button className="workspace-tree-action-btn" type="button" onClick={handleDownloadWorkspace} title="Download entire workspace" disabled={!sessionId}>
+            <button className="workspace-tree-action-btn" type="button" onClick={handleDownloadWorkspace} title="Download entire workspace" disabled={!sessionId && !draftId}>
               <Download size={13} />
             </button>
           </div>

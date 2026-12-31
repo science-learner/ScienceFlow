@@ -188,10 +188,11 @@ export async function fetchStatePatch(options: {
 }
 
 // ── Workspace ──
-export async function fetchWorkspaceFileContent(path: string, taskRoot?: string, sessionId?: string): Promise<{ content: string; content_type: string; encoding?: string }> {
+export async function fetchWorkspaceFileContent(path: string, taskRoot?: string, sessionId?: string, draftId?: string): Promise<{ content: string; content_type: string; encoding?: string }> {
   const params = new URLSearchParams({ path });
   if (taskRoot) params.set('task_root', taskRoot);
-  if (sessionId) params.set('session_id', sessionId);
+  if (draftId) params.set('draft_id', draftId);
+  else if (sessionId) params.set('session_id', sessionId);
   return request(`/api/workspace/file/content?${params.toString()}`);
 }
 

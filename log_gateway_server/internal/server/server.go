@@ -124,6 +124,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/workspace/file/download", s.handleWorkspaceFileDownload)
 	mux.HandleFunc("POST /api/workspace/directory/upload", s.handleWorkspaceDirUpload)
 	mux.HandleFunc("GET /api/workspace/directory/download", s.handleWorkspaceDirDownload)
+	mux.HandleFunc("GET /api/workspace/draft/files", s.handleDraftListFiles)
+	mux.HandleFunc("DELETE /api/workspace/draft", s.handleDeleteDraft)
 	mux.HandleFunc("GET "+s.path, s.handleSSE)
 	mux.HandleFunc("/api/", s.handleAPIProxy)
 	mux.HandleFunc("/", s.handleIndex)
@@ -331,6 +333,7 @@ func (s *Server) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		Sources []string `json:"sources"`
+		DraftID string   `json:"draft_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
@@ -338,6 +341,16 @@ func (s *Server) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 	}
 	sources := s.filterSources(user, req.Sources)
 	id := s.sessions.Create(user, sources)
+	// A draft_id marks the session as "formalized" from a new-session draft:
+	// staged uploads move into the session workspace before the session is
+	// handed to the client, so a following invoke already sees the files.
+	if req.DraftID != "" {
+		if err := s.moveDraftToSession(user, req.DraftID, id); err != nil {
+			s.sessions.Delete(id)
+			http.Error(w, "move staged files: "+err.Error(), draftErrorStatus(err))
+			return
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"session_id": id,
 		"name":       s.sessions.Name(id),
@@ -1221,33 +1234,12 @@ var extContentTypes = map[string]string{
 func (s *Server) handleWorkspaceFileContent(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 
-	user, ok := s.userFromRequest(w, r)
+	dir, ok := s.transferWorkspaceRoot(w, r)
 	if !ok {
 		return
 	}
 
-	q := r.URL.Query()
-	sessionID := q.Get("session_id")
-	if sessionID == "" {
-		http.Error(w, "session_id query parameter is required", http.StatusBadRequest)
-		return
-	}
-	owner := s.sessions.User(sessionID)
-	if owner == "" {
-		http.Error(w, "session not found", http.StatusNotFound)
-		return
-	}
-	if s.auth != nil && owner != user {
-		s.writeUnauthorized(w)
-		return
-	}
-	dir, ok := s.sessionWorkspaceDir(sessionID)
-	if !ok {
-		http.Error(w, "workspace root not configured", http.StatusServiceUnavailable)
-		return
-	}
-
-	rel := q.Get("path")
+	rel := r.URL.Query().Get("path")
 	if rel == "" {
 		http.Error(w, "path query parameter is required", http.StatusBadRequest)
 		return

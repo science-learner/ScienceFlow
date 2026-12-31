@@ -15,6 +15,7 @@ import {
   GatewayStopAgent,
   GatewayTestConnection,
   GatewayFetchFiles,
+  GatewayFetchDraftFiles,
   GatewayFetchMonitor,
   GatewayListModels,
   GatewayCreateModel,
@@ -25,6 +26,7 @@ import {
   GatewayDeleteModel,
   WorkspaceDownload,
   WorkspaceUploadFiles,
+  WorkspaceDeleteDraft,
   GetGatewayURL,
   SetGatewayURL,
   GetSystemStats,
@@ -136,8 +138,8 @@ export function gatewayListSources(token: string): Promise<GatewaySourceInfo[]> 
   return GatewayListSources(token);
 }
 
-export function gatewayCreateSession(token: string, sources: string[]): Promise<GatewaySession> {
-  return GatewayCreateSession(token, sources);
+export function gatewayCreateSession(token: string, sources: string[], draftId = ''): Promise<GatewaySession> {
+  return GatewayCreateSession(token, sources, draftId);
 }
 
 export function gatewayGetSession(token: string, sessionId: string): Promise<GatewaySession> {
@@ -194,6 +196,17 @@ export function gatewayStopAgent(token: string, sessionId: string): Promise<Gate
 
 export function gatewayFetchFiles(token: string, sessionId: string): Promise<FileTreeResponse> {
   return GatewayFetchFiles(token, sessionId) as Promise<FileTreeResponse>;
+}
+
+// gatewayFetchDraftFiles lists the staged files of a draft staging area
+// (uploads made in a new session before it is formally created).
+export function gatewayFetchDraftFiles(token: string, draftId: string): Promise<FileTreeResponse> {
+  return GatewayFetchDraftFiles(token, draftId) as Promise<FileTreeResponse>;
+}
+
+// gatewayDeleteDraft discards a draft staging area.
+export function gatewayDeleteDraft(token: string, draftId: string): Promise<void> {
+  return WorkspaceDeleteDraft(token, draftId);
 }
 
 export type GatewayMonitorMetrics = wailsModels.GatewayMonitorMetrics;
@@ -300,8 +313,8 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
-export async function workspaceDownloadFile(token: string, sessionId: string, path: string): Promise<Blob> {
-  const payload = await WorkspaceDownload(token, sessionId, path, false);
+export async function workspaceDownloadFile(token: string, sessionId: string, path: string, draftId = ''): Promise<Blob> {
+  const payload = await WorkspaceDownload(token, sessionId, draftId, path, false);
   return base64ToBlob(payload.data, payload.contentType);
 }
 
@@ -312,8 +325,8 @@ export async function workspaceReadText(token: string, sessionId: string, path: 
   return blob.text();
 }
 
-export async function workspaceDownloadDir(token: string, sessionId: string, path: string): Promise<Blob> {
-  const payload = await WorkspaceDownload(token, sessionId, path, true);
+export async function workspaceDownloadDir(token: string, sessionId: string, path: string, draftId = ''): Promise<Blob> {
+  const payload = await WorkspaceDownload(token, sessionId, draftId, path, true);
   return base64ToBlob(payload.data, payload.contentType);
 }
 
@@ -322,13 +335,14 @@ export async function workspaceUploadFiles(
   sessionId: string,
   targetDir: string,
   files: File[],
+  draftId = '',
 ): Promise<WorkspaceUploadResult> {
   const uploadedFiles: { filename: string; data: string }[] = [];
   for (const f of files) {
     const data = await fileToBase64(f);
     uploadedFiles.push({ filename: (f as any).webkitRelativePath || f.name, data });
   }
-  return WorkspaceUploadFiles(token, sessionId, targetDir, uploadedFiles) as Promise<WorkspaceUploadResult>;
+  return WorkspaceUploadFiles(token, sessionId, draftId, targetDir, uploadedFiles) as Promise<WorkspaceUploadResult>;
 }
 
 export function setGatewayURL(url: string): Promise<void> {
